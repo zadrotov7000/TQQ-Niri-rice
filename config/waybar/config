@@ -87,9 +87,10 @@
     "exec": "$HOME/.local/bin/tqq-layout",
     "return-type": "json",
     "format": "{}",
-    "restart_interval": 3,
     "on-click": "niri msg action switch-layout next",
-    "tooltip": true
+    "tooltip": true,
+    "restart-interval": 3,
+    "exec-on-event": false
   },
   "cpu": {
     "format": "CPU {usage}%",
