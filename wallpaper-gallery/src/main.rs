@@ -322,10 +322,6 @@ fn draw_card(
         cr.set_source_surface(surface, -wallpaper.width / 2.0, -wallpaper.height / 2.0).ok();
         cr.paint_with_alpha(alpha).ok();
         cr.restore().ok();
-        rounded_rectangle(cr, x + 0.8, y + 0.8, card_width - 1.6, card_height - 1.6, 8.5);
-        source_color(cr, if alpha > 0.94 { wallpaper.palette[2] } else { TEXT }, alpha * 0.85);
-        cr.set_line_width(if alpha > 0.94 { 1.6 } else { 1.1 });
-        cr.stroke().ok();
     }
 
     cr.restore().ok();
