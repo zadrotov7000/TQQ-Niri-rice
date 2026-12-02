@@ -21,46 +21,29 @@ PanelWindow {
     property int currentIndex: -1
     property string layoutName: ""
     property string shortName: ""
+    property string flagName: ""
     property bool mapped: false
     property bool revealed: false
     property color backgroundColor: "#151219"
     property color foregroundColor: "#f5f0f5"
     property color accentColor: "#d8a6c2"
 
-    function codeFor(name) {
-        if (/^English\b/i.test(name)) return "EN";
-        if (/^Russian\b/i.test(name)) return "RU";
-        if (/^Ukrainian\b/i.test(name)) return "UK";
-        if (/^Danish\b/i.test(name)) return "DA";
-        return name.slice(0, 3).toUpperCase();
-    }
-
     function handleEvent(line) {
         try {
-            const event = JSON.parse(line);
-            if (event.KeyboardLayoutsChanged) {
-                const state = event.KeyboardLayoutsChanged.keyboard_layouts;
-                if (!state || !Array.isArray(state.names)) return;
-                layouts = state.names;
-                currentIndex = state.current_idx;
-            } else if (event.KeyboardLayoutSwitched) {
-                const index = event.KeyboardLayoutSwitched.idx;
-                if (!Number.isInteger(index) || index < 0 || index >= layouts.length)
-                    return;
-                const changed = currentIndex >= 0 && currentIndex !== index;
-                currentIndex = index;
-                if (!changed) return;
-                layoutName = layouts[index];
-                shortName = codeFor(layoutName);
-                hideWindow.stop();
-                mapped = true;
-                revealed = true;
-                dismiss.restart();
-                if (!palette.running) palette.running = true;
-            }
-        } catch (error) {
-            // Ignore non-event lines and malformed messages without interrupting IPC.
-        }
+            const data = JSON.parse(line);
+            if (!data.name || !Number.isInteger(data.index)) return;
+            const changed = currentIndex >= 0 && (currentIndex !== data.index || layoutName !== data.name);
+            currentIndex = data.index;
+            layoutName = data.name;
+            flagName = data.flag || "⌨";
+            shortName = data.code ? data.code.toUpperCase() : "";
+            if (!changed) return;
+            hideWindow.stop();
+            mapped = true;
+            revealed = true;
+            dismiss.restart();
+            if (!palette.running) palette.running = true;
+        } catch (error) {}
     }
 
     Component.onCompleted: {
@@ -70,7 +53,7 @@ PanelWindow {
 
     Process {
         id: events
-        command: ["niri", "msg", "--json", "event-stream"]
+        command: [Quickshell.env("HOME") + "/.local/bin/tqq-layout"]
         stdout: SplitParser {
             onRead: function(line) { root.handleEvent(line); }
         }
@@ -140,7 +123,9 @@ PanelWindow {
             spacing: 5
             Text {
                 width: parent.width
-                text: root.shortName
+                text: root.flagName + (root.shortName ? "  " + root.shortName : "")
+                font.family: "Noto Color Emoji"
+                textFormat: Text.PlainText
                 horizontalAlignment: Text.AlignHCenter
                 font.pixelSize: 33
                 font.bold: true
@@ -149,6 +134,7 @@ PanelWindow {
             Text {
                 width: parent.width
                 text: root.layoutName
+                textFormat: Text.PlainText
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
                 font.pixelSize: 13

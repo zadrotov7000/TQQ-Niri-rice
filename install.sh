@@ -51,7 +51,7 @@ for script in \
 done
 
 # Compile Python helpers in memory so syntax checks do not leave __pycache__ files.
-python3 - "$ROOT/scripts/integrate-niri.py" "$ROOT/scripts/tqq-avatar" <<'PYCHECK'
+python3 - "$ROOT/scripts/integrate-niri.py" "$ROOT/scripts/tqq-avatar" "$ROOT/scripts/tqq-layout" "$ROOT/scripts/tqq-bar-settings" <<'PYCHECK'
 from pathlib import Path
 import sys
 
@@ -176,6 +176,25 @@ for config_name in matugen dunst waybar; do
     fi
     mkdir -p "$target_config"
     cp -a "$source_config/." "$target_config/"
+    if [[ "$config_name" == waybar && -f "$BACKUP/config/waybar/config" ]]; then
+        python3 - "$BACKUP/config/waybar/config" "$target_config/config" <<'PYBAR'
+import json
+from pathlib import Path
+import sys
+old, new = map(Path, sys.argv[1:])
+try:
+    previous = json.loads(old.read_text())
+    current = json.loads(new.read_text())
+    if "custom/language" in previous and isinstance(previous.get("modules-right"), list):
+        current["modules-right"] = previous["modules-right"]
+        for key in previous["modules-right"]:
+            if key not in current and key in previous:
+                current[key] = previous[key]
+        new.write_text(json.dumps(current, indent=2, ensure_ascii=False) + "\n")
+except (OSError, ValueError, TypeError):
+    pass
+PYBAR
+    fi
 done
 progress_mark 45 "Installing desktop configs"
 
@@ -226,7 +245,7 @@ progress_mark 79 "Copying wallpapers"
 # Install only the launchers and helpers used by the current Quickshell setup.
 for script_name in \
     select-wallpaper tqq-refresh-rice tqq-dashboard tqq-launcher tqq-wifi tqq-switcher \
-    tqq-region tqq-lock-screen tqq-avatar configure-fastfetch-autostart \
+    tqq-region tqq-lock-screen tqq-avatar tqq-layout tqq-bar-settings configure-fastfetch-autostart \
     check-dependencies install-dependencies install-icon-fonts restore-niri-default; do
     source_file="$ROOT/scripts/$script_name"
     if [[ ! -f "$source_file" ]]; then

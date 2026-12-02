@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Read or update the right-hand Waybar modules without changing other settings."""
+import datetime
+import json
+import os
+from pathlib import Path
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+
+MODULES = [
+    ("custom/notification", "Notifications"),
+    ("custom/language", "Keyboard layout"),
+    ("network", "Wi-Fi / network"),
+    ("pulseaudio", "Volume"),
+    ("tray", "System tray / Bluetooth"),
+    ("cpu", "CPU"),
+    ("memory", "RAM"),
+    ("battery", "Battery"),
+    ("disk", "Disk space"),
+]
+def config_path():
+    root = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "waybar"
+    path = root / "config"
+    if not path.exists():
+        path = root / "config.jsonc"
+    if path.is_symlink() or any(p.is_symlink() for p in path.parents):
+        raise ValueError("Symlink-managed Waybar config; no changes made.")
+    return path
+
+def read(path):
+    data = json.loads(path.read_text())
+    if not isinstance(data, dict) or not isinstance(data.get("modules-right"), list):
+        raise ValueError("Expected a single JSON Waybar configuration.")
+    return data
+
+def write(path, data):
+    state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+    backup = state / "tqq-niri-rice/backups" / ("bar-" + datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f"))
+    backup.mkdir(parents=True)
+    shutil.copy2(path, backup / path.name)
+    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as handle:
+        json.dump(data, handle, indent=2, ensure_ascii=False)
+        handle.write("\n")
+        temp = Path(handle.name)
+    try:
+        shutil.copymode(path, temp)
+        temp.replace(path)
+    finally:
+        temp.unlink(missing_ok=True)
+
+def main():
+    path = config_path()
+    data = read(path)
+    right = data["modules-right"]
+    if sys.argv[1:] == ["list"]:
+        print(json.dumps([{"key": key, "label": label, "enabled": key in right} for key, label in MODULES]))
+        return
+    if len(sys.argv) != 3 or sys.argv[1] != "apply":
+        raise ValueError("Usage: tqq-bar-settings list | apply JSON")
+    selections = json.loads(sys.argv[2])
+    keys = [key for key, _ in MODULES]
+    if not isinstance(selections, dict) or set(selections) != set(keys) or any(type(v) is not bool for v in selections.values()):
+        raise ValueError("Invalid module selection.")
+    # Keep existing order and unknown/custom modules; append newly enabled items.
+    updated = [key for key in right if key not in selections or selections[key]]
+    updated += [key for key in keys if selections[key] and key not in updated]
+    if updated != right:
+        data["modules-right"] = updated
+        write(path, data)
+        subprocess.run(["pkill", "-SIGUSR2", "-u", str(os.getuid()), "-x", "waybar"], check=False)
+    print("Bar settings saved.")
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, TypeError) as error:
+        print(str(error), file=sys.stderr)
+        sys.exit(1)

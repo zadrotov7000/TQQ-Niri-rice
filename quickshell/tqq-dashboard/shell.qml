@@ -40,6 +40,9 @@ PanelWindow {
     property bool closing: false
     property string refreshStatus: ""
     property string pendingRegion: ""
+    property var barModules: []
+    property var barSelection: ({})
+    property string barStatus: ""
 
     property color bg: "#111014"
     property color surface: "#211e25"
@@ -529,6 +532,75 @@ PanelWindow {
         }
     }
 
+    Process {
+        id: barRead
+        command: [Quickshell.env("HOME") + "/.local/bin/tqq-bar-settings", "list"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const items = JSON.parse(text);
+                    const selection = {};
+                    for (const item of items) selection[item.key] = item.enabled;
+                    root.barSelection = selection;
+                    root.barModules = items;
+                } catch (error) { root.barStatus = "Could not read Waybar configuration."; }
+            }
+        }
+        onExited: function(code, status) {
+            if (code !== 0) root.barStatus = "Could not read Waybar configuration.";
+        }
+    }
+
+    Process {
+        id: barSave
+        command: [Quickshell.env("HOME") + "/.local/bin/tqq-bar-settings", "apply", JSON.stringify(root.barSelection)]
+        onExited: function(code, status) {
+            if (code === 0) { barDialog.close(); }
+            else root.barStatus = "Could not save Waybar configuration.";
+        }
+    }
+
+    TqqDialog {
+        id: barDialog
+        title: "Waybar · Right side"
+        width: 390
+        onOpened: {
+            root.barStatus = "Choose which modules to show.";
+            root.barModules = [];
+            root.barSelection = {};
+            barRead.running = true;
+        }
+        contentItem: ColumnLayout {
+            spacing: 6
+            Text { text: root.barStatus; color: root.muted; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+            Repeater {
+                model: root.barModules
+                delegate: TqqButton {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    implicitHeight: 31
+                    text: (root.barSelection[modelData.key] ? "✓  " : "○  ") + modelData.label
+                    enabled: !barSave.running
+                    onClicked: {
+                        const next = Object.assign({}, root.barSelection);
+                        next[modelData.key] = !next[modelData.key];
+                        root.barSelection = next;
+                    }
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                TqqButton { text: "Cancel"; Layout.fillWidth: true; enabled: !barSave.running; onClicked: barDialog.close() }
+                TqqButton {
+                    text: barSave.running ? "Saving…" : "Apply"
+                    Layout.fillWidth: true
+                    enabled: root.barModules.length > 0 && !barRead.running && !barSave.running
+                    onClicked: barSave.running = true
+                }
+            }
+        }
+    }
+
     TqqDialog {
         id: refreshDialog
         title: "Refresh rice?"
@@ -573,12 +645,13 @@ PanelWindow {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 10
-                Rectangle {
-                    radius: 12
-                    color: root.surface
+                TqqButton {
+                    text: "⚙"
                     Layout.preferredWidth: 44
                     Layout.preferredHeight: 36
-                    Text { anchors.centerIn: parent; text: "⚙"; color: root.accent; font.bold: true; font.pixelSize: 19 }
+                    onClicked: barDialog.open()
+                    ToolTip.visible: hovered
+                    ToolTip.text: "Waybar settings"
                 }
                 Text { text: root.mediaInfo; color: root.fg; font.pixelSize: 12; elide: Text.ElideRight; Layout.maximumWidth: 250 }
                 Item { Layout.fillWidth: true }

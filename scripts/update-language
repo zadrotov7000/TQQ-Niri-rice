@@ -34,7 +34,10 @@ if not bar_config.exists():
 style = bar / "style.css"
 niri = config / "niri/config.kdl"
 qml = config / "quickshell/tqq-language/shell.qml"
-for path in (bar_config, style, niri, qml):
+dashboard = config / "quickshell/tqq-dashboard/shell.qml"
+local_bin = home / ".local/bin"
+helpers = [local_bin / "tqq-layout", local_bin / "tqq-bar-settings"]
+for path in (bar_config, style, niri, qml, dashboard, *helpers):
     if path.is_symlink() or any(parent.is_symlink() for parent in path.parents if parent != home):
         raise SystemExit(f"Symlink-managed config is not modified: {path}")
 for path in (bar_config, style, niri):
@@ -49,11 +52,20 @@ except ValueError:
 if not isinstance(settings, dict) or not isinstance(settings.get("modules-right"), list):
     raise SystemExit("Expected a single TQQ Waybar configuration; no files changed.")
 source = json.loads((root / "config/waybar/config").read_text())
-module = "niri/language"
-if not any(module in settings.get(key, []) for key in ("modules-left", "modules-center", "modules-right")):
+module = "custom/language"
+first_migration = module not in settings
+for key in ("modules-left", "modules-center", "modules-right"):
+    if isinstance(settings.get(key), list):
+        settings[key] = [module if item == "niri/language" else item for item in settings[key]]
+if first_migration:
     modules = settings["modules-right"]
-    modules.insert(modules.index("network") if "network" in modules else len(modules), module)
-settings.setdefault(module, source[module])
+    modules[:] = [item for item in modules if item != "disk"]
+    if not any(module in settings.get(key, []) for key in ("modules-left", "modules-center", "modules-right")):
+        modules.insert(modules.index("network") if "network" in modules else len(modules), module)
+settings.pop("niri/language", None)
+settings[module] = source[module]
+for optional in ("cpu", "memory", "battery", "disk"):
+    settings.setdefault(optional, source[optional])
 
 css = style.read_text()
 start = "/* BEGIN TQQ LANGUAGE */"
@@ -84,12 +96,14 @@ updates = {
     bar_config: json.dumps(settings, indent=2, ensure_ascii=False) + "\n",
     style: css,
     qml: (root / "quickshell/tqq-language/shell.qml").read_text(),
+    dashboard: (root / "quickshell/tqq-dashboard/shell.qml").read_text(),
+    **{p: (root / "scripts" / p.name).read_text() for p in helpers},
     niri: new_niri,
 }
 changed = {p: text for p, text in updates.items() if not p.exists() or p.read_text() != text}
 for path in changed:
     if path.exists():
-        target = backup / path.relative_to(config)
+        target = backup / ("local-bin/" + path.name if path in helpers else str(path.relative_to(config)))
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(path, target)
 for path, text in changed.items():
@@ -98,18 +112,25 @@ for path, text in changed.items():
         temp.write(text)
         candidate = Path(temp.name)
     try:
-        if path.exists():
+        if path in helpers:
+            candidate.chmod(0o755)
+        elif path.exists():
             shutil.copymode(path, candidate)
         else:
             candidate.chmod(0o644)
         candidate.replace(path)
     finally:
         candidate.unlink(missing_ok=True)
-print(f"Language indicator updated. Backups: {backup}" if changed else "Language indicator already up to date.")
+print(f"Waybar and language settings updated. Backups: {backup}" if changed else "Waybar settings already up to date.")
 PY
 
 state="${XDG_STATE_HOME:-$HOME/.local/state}/tqq-niri-rice"
 mkdir -p "$state"
+quickshell --config tqq-language kill >/dev/null 2>&1 || true
 nohup quickshell --no-duplicate --config tqq-language >>"$state/language-osd.log" 2>&1 </dev/null &
 pkill -SIGUSR2 -u "$(id -u)" -x waybar >/dev/null 2>&1 || true
+echo "Open Control Center again and click the gear to choose right-side modules."
 echo "Switch keyboard layouts to test the OSD. Log: $state/language-osd.log"
+if ! fc-list : family | grep -i "Noto Color Emoji" >/dev/null; then
+    echo "For colored flags install an emoji font (Debian: sudo apt install fonts-noto-color-emoji)."
+fi

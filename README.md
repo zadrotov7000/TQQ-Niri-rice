@@ -266,21 +266,29 @@ pkill -u "$(id -u)" -x nm-applet || true
 
 The focused updater removes standalone legacy nm-applet startup entries, validates the candidate Niri configuration, and keeps a timestamped backup next to the original. It does not rebuild keybindings, uninstall packages, change NetworkManager, or modify other desktop environments' autostart settings. Bluetooth and the TQQ Wi-Fi panel remain available. Run the final command only in the Niri session; it stops the currently running applet for your user.
 
-### Keyboard layout indicator and OSD
+### Waybar settings and keyboard layout OSD
 
-Waybar shows EN/RU (or the current layout's short description) beside the network
-indicator. Click the language pill to switch layouts. The Quickshell OSD displays
-the new layout near the bottom center for about one second, without taking
-keyboard or mouse focus. It listens to Niri's event stream, so your existing
-Alt+Shift or other XKB shortcut stays unchanged.
+Disk usage is hidden by default. Open Control Center and click the gear in the
+top-left corner to select the right-hand modules: notifications, layout, network,
+volume, tray/Bluetooth, CPU, RAM, battery and disk. Apply saves the selection
+and reloads Waybar. Other existing modules remain unchanged.
 
-Update only the language feature on an existing TQQ install from your Niri session:
+The layout indicator displays the active XKB layout name and its country flag
+when the installed XKB catalog identifies a country. Layouts without a country
+use a keyboard symbol. Click the indicator to switch layouts. The OSD displays
+the same layout on change and does not change existing XKB shortcuts.
+An emoji-capable font such as Noto Color Emoji is needed for colored flags.
+
+Update an existing installation from your Niri session:
 
 ```bash
 git pull --ff-only
 bash scripts/update-language
 ```
 
-The updater preserves existing JSON Waybar settings and CSS, backs up affected
-files, and validates the Niri startup change. No Rust rebuild or full reinstall
-is required. The OSD runs as one idle Quickshell instance and does not poll.
+The updater migrates the old native language module once, hides disk by default
+on that migration, backs up affected files, and installs the updated Control
+Center and event-stream helpers. Subsequent runs preserve the user's module
+selection. No full reinstall or Rust rebuild is needed. Close and reopen
+Control Center after updating. On Debian, install `fonts-noto-color-emoji` if
+flags are not rendered correctly.

@@ -137,7 +137,10 @@ tooltip label {
 }
 
 /* BEGIN TQQ LANGUAGE */
-#language {
+#custom-language,
+#cpu,
+#memory,
+#battery {
     background: rgba(15, 17, 30, 0.91);
     color: #eef2ff;
     border: 2px solid @primary;
@@ -149,7 +152,13 @@ tooltip label {
     animation-timing-function: linear;
     animation-iteration-count: infinite;
 }
-#language:hover {
+#custom-language {
+    font-family: "JetBrains Mono", "Noto Color Emoji", sans-serif;
+}
+#custom-language:hover,
+#cpu:hover,
+#memory:hover,
+#battery:hover {
     background: rgba(35, 38, 62, 0.97);
     color: #ffffff;
 }
