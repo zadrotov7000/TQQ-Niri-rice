@@ -48,6 +48,24 @@ PanelWindow {
     property string wallpaperStatus: ""
     property string wallpaperOperation: ""
     property string wallpaperPath: ""
+    property string wallpaperName: ""
+    property string previewPath: ""
+    property string previewUrl: ""
+    property var previewPalette: ({})
+    property string previewStatus: ""
+    property bool previewImport: true
+
+    function showWallpaperPreview(path, url, name, importing) {
+        if (wallPreview.running || wallAction.running || wallRead.running) return;
+        previewPath = path;
+        previewUrl = url;
+        previewImport = importing;
+        previewPalette = ({});
+        previewStatus = "Analyzing image with Matugen…";
+        nameField.text = name;
+        wallpaperPreviewDialog.open();
+        wallPreview.running = true;
+    }
     property string browsePath: Quickshell.env("HOME")
     property string browseParent: Quickshell.env("HOME")
     property var browseItems: []
@@ -62,10 +80,11 @@ PanelWindow {
         }
     }
 
-    function wallpaperAction(operation, path) {
+    function wallpaperAction(operation, path, title) {
         if (wallAction.running || wallRead.running) return;
         wallpaperOperation = operation;
         wallpaperPath = path;
+        wallpaperName = title || "";
         wallpaperStatus = "Working…";
         wallAction.running = true;
     }
@@ -609,7 +628,9 @@ PanelWindow {
 
     Process {
         id: wallAction
-        command: [Quickshell.env("HOME") + "/.local/bin/tqq-wallpapers", root.wallpaperOperation, root.wallpaperPath]
+        command: root.wallpaperOperation === "add" && root.wallpaperName.length
+            ? [Quickshell.env("HOME") + "/.local/bin/tqq-wallpapers", "add", root.wallpaperPath, root.wallpaperName]
+            : [Quickshell.env("HOME") + "/.local/bin/tqq-wallpapers", root.wallpaperOperation, root.wallpaperPath]
         stdout: StdioCollector {
             onStreamFinished: { if (text.trim().length) root.wallpaperStatus = text.trim(); }
         }
@@ -655,6 +676,139 @@ PanelWindow {
             text: "Remove this wallpaper from the local library? A backup will be kept. If it is active, another wallpaper will be applied first."
             color: root.fg
             wrapMode: Text.WordWrap
+        }
+    }
+
+    Process {
+        id: wallPreview
+        command: [Quickshell.env("HOME") + "/.local/bin/tqq-wallpapers", "preview", root.previewPath]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    root.previewPalette = JSON.parse(text);
+                    root.previewStatus = "Recommended dark palette · Matugen";
+                } catch (error) {
+                    root.previewStatus = "Palette unavailable. You can still add the image.";
+                }
+            }
+        }
+        onExited: function(code, status) {
+            if (code !== 0) root.previewStatus = "Palette unavailable. Check Matugen installation.";
+        }
+    }
+
+    TqqDialog {
+        id: wallpaperPreviewDialog
+        title: root.previewImport ? "Add wallpaper" : "Wallpaper palette"
+        width: Math.min(440, panel.width - 30)
+        contentItem: ColumnLayout {
+            spacing: 8
+            Image {
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.max(75, Math.min(150, panel.height * 0.25))
+                source: wallpaperPreviewDialog.visible ? root.previewUrl : ""
+                sourceSize.width: 480
+                sourceSize.height: 270
+                fillMode: Image.PreserveAspectFit
+                asynchronous: true
+                cache: false
+            }
+            TextField {
+                id: nameField
+                visible: root.previewImport
+                Layout.fillWidth: true
+                placeholderText: "Wallpaper name"
+                color: root.fg
+                placeholderTextColor: root.muted
+                selectByMouse: true
+                maximumLength: 100
+                background: Rectangle {
+                    radius: 8
+                    color: root.bg
+                    border.color: nameField.activeFocus ? root.accent : root.surfaceHigh
+                }
+            }
+            Text {
+                Layout.fillWidth: true
+                text: root.previewStatus
+                color: root.muted
+                wrapMode: Text.WordWrap
+                font.pixelSize: 11
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                visible: !!root.previewPalette.primary
+                spacing: 5
+                Repeater {
+                    model: ["primary", "secondary", "tertiary", "background", "foreground"]
+                    delegate: ColumnLayout {
+                        required property string modelData
+                        Layout.fillWidth: true
+                        spacing: 3
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 30
+                            radius: 6
+                            color: root.previewPalette[modelData] || root.surface
+                            border.color: Qt.alpha(root.muted, 0.4)
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: modelData === "background" ? "BG" : modelData === "foreground" ? "Text" : modelData
+                            font.pixelSize: 9
+                            color: root.muted
+                            horizontalAlignment: Text.AlignHCenter
+                            elide: Text.ElideRight
+                        }
+                    }
+                }
+            }
+            Rectangle {
+                visible: !!root.previewPalette.primary
+                Layout.fillWidth: true
+                Layout.preferredHeight: 32
+                radius: 8
+                color: root.previewPalette.background || root.bg
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.margins: 5
+                    Text {
+                        Layout.fillWidth: true
+                        text: "Theme preview"
+                        color: root.previewPalette.foreground || root.fg
+                        font.pixelSize: 11
+                    }
+                    Rectangle {
+                        Layout.preferredWidth: 75
+                        Layout.fillHeight: true
+                        radius: 5
+                        color: root.previewPalette.primary || root.accent
+                        Text {
+                            anchors.centerIn: parent
+                            text: "Accent"
+                            color: root.previewPalette.on_primary || root.accentForeground
+                            font.pixelSize: 10
+                        }
+                    }
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                TqqButton {
+                    text: "Cancel"
+                    Layout.fillWidth: true
+                    onClicked: wallpaperPreviewDialog.close()
+                }
+                TqqButton {
+                    text: root.previewImport ? "Add wallpaper" : "Apply wallpaper"
+                    Layout.fillWidth: true
+                    enabled: !wallAction.running && !wallRead.running && (!root.previewImport || nameField.text.trim().length > 0)
+                    onClicked: {
+                        root.wallpaperAction(root.previewImport ? "add" : "apply", root.previewPath, nameField.text.trim());
+                        wallpaperPreviewDialog.close();
+                    }
+                }
+            }
         }
     }
 
@@ -704,7 +858,7 @@ PanelWindow {
                         if (modelData.directory) root.browseFolder(modelData.path);
                         else {
                             wallpaperBrowser.close();
-                            root.wallpaperAction("add", modelData.path);
+                            root.showWallpaperPreview(modelData.path, modelData.url, modelData.stem, true);
                         }
                     }
                 }
@@ -1223,6 +1377,12 @@ PanelWindow {
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
                                 source: wallpaperCard.modelData.url
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    enabled: !wallPreview.running && !wallRead.running && !wallAction.running
+                                    onClicked: root.showWallpaperPreview(wallpaperCard.modelData.path, wallpaperCard.modelData.url, wallpaperCard.modelData.name, false)
+                                }
                                 sourceSize.width: 320
                                 sourceSize.height: 180
                                 fillMode: Image.PreserveAspectFit
@@ -1268,7 +1428,7 @@ PanelWindow {
                 }
                 Text {
                     Layout.fillWidth: true
-                    text: root.wallpaperStatus.length ? root.wallpaperStatus : "Your images appear in the Win+B gallery. Changes are local."
+                    text: root.wallpaperStatus.length ? root.wallpaperStatus : "Click a preview to inspect its Matugen palette. Your images appear in Win+B."
                     color: root.muted
                     wrapMode: Text.WordWrap
                     font.pixelSize: 11
