@@ -311,33 +311,23 @@ fn draw_card(
     let x = -card_width / 2.0;
     let y = -card_height / 2.0;
 
-    // Soft drop shadow; the top-level window itself stays fully transparent.
-    rounded_rectangle(cr, x - 4.0, y + 12.0, card_width + 8.0, card_height + 9.0, 19.0);
-    cr.set_source_rgba(0.0, 0.0, 0.0, 0.46 * alpha);
-    cr.fill().ok();
-
-    // Sticker backing and a contained, aspect-correct preview. Never crop
-    // or stretch the selected wallpaper (portrait images work too).
-    rounded_rectangle(cr, x, y, card_width, card_height, 12.0);
-    source_color(cr, Color(0.10, 0.09, 0.14), 0.97 * alpha);
-    cr.fill().ok();
+    // The image itself is the sticker: no opaque backing, letterbox bars,
+    // or offset rectangular shadow. Keep the original aspect ratio.
     if let Some(surface) = wallpaper.surface.as_ref() {
-        let factor = ((card_width - 8.0) / wallpaper.width)
-            .min((card_height - 8.0) / wallpaper.height);
-        let iw = wallpaper.width * factor;
-        let ih = wallpaper.height * factor;
+        let factor = (card_width / wallpaper.width).min(card_height / wallpaper.height);
         cr.save().ok();
-        rounded_rectangle(cr, -iw / 2.0, -ih / 2.0, iw, ih, 5.0);
+        rounded_rectangle(cr, x, y, card_width, card_height, 9.0);
         cr.clip();
         cr.scale(factor, factor);
         cr.set_source_surface(surface, -wallpaper.width / 2.0, -wallpaper.height / 2.0).ok();
         cr.paint_with_alpha(alpha).ok();
         cr.restore().ok();
+        rounded_rectangle(cr, x + 0.8, y + 0.8, card_width - 1.6, card_height - 1.6, 8.5);
+        source_color(cr, if alpha > 0.94 { wallpaper.palette[2] } else { TEXT }, alpha * 0.85);
+        cr.set_line_width(if alpha > 0.94 { 1.6 } else { 1.1 });
+        cr.stroke().ok();
     }
-    rounded_rectangle(cr, x + 1.0, y + 1.0, card_width - 2.0, card_height - 2.0, 12.0);
-    source_color(cr, if alpha > 0.94 { wallpaper.palette[2] } else { TEXT }, alpha * 0.88);
-    cr.set_line_width(if alpha > 0.94 { 2.2 } else { 1.5 });
-    cr.stroke().ok();
+
     cr.restore().ok();
 }
 
@@ -446,15 +436,20 @@ fn draw_gallery(model: &mut Model, cr: &Context, width: i32, height: i32) {
         let focus = (1.0 - distance).max(0.0);
         let theta = (delta * 0.53 + roll).clamp(-1.48, 1.48);
         let scale = 0.65 + 0.35 * focus;
-        let card_width = base_width * scale;
-        let card_height = base_height * scale;
+        let wallpaper = &model.wallpapers[index];
+        // Fit the actual image, not a fixed-aspect frame. Hit boxes use
+        // these same dimensions so clicks in transparent space do nothing.
+        let fit = (base_width * scale / wallpaper.width)
+            .min(base_height * scale / wallpaper.height);
+        let card_width = wallpaper.width * fit;
+        let card_height = wallpaper.height * fit;
         let x = center_x + theta.sin() * radius_x;
         let y = top + (1.0 - theta.cos()) * radius_y;
         let angle = theta * 0.29;
         let fade = ((2.75 - distance) / 0.50).clamp(0.0, 1.0);
         let alpha = (0.76 + 0.24 * focus) * fade;
         draw_card(cr, &model.wallpapers[index], x, y, card_width, card_height, angle, alpha);
-        if alpha > 0.35 && model.reveal > 0.95 && !model.closing {
+        if wallpaper.surface.is_some() && alpha > 0.35 && model.reveal > 0.95 && !model.closing {
             model.hit_boxes.push(HitBox {
                 x: x - card_width / 2.0,
                 y: y + drop - card_height / 2.0,
