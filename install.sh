@@ -32,6 +32,7 @@ for script in \
     "$ROOT/scripts/tqq-terminal" \
     "$ROOT/scripts/restore-niri-default" \
     "$ROOT/scripts/apply-windowfx" \
+    "$ROOT/scripts/apply-stationary-wallpaper" \
     "$ROOT/scripts/apply-terminal-blur" \
     "$ROOT/scripts/build-wallpaper-gallery" \
     "$ROOT/scripts/build-core" \
@@ -340,6 +341,11 @@ fi
 # Native terminal blur is optional and validated before changing live files.
 if ! bash "$ROOT/scripts/apply-terminal-blur"; then
     echo "Warning: native terminal blur could not be enabled." >&2
+fi
+
+# Stationary wallpaper uses Niri's backdrop; keep it optional on older versions.
+if ! bash "$ROOT/scripts/apply-stationary-wallpaper"; then
+    echo "Warning: stationary wallpaper could not be enabled; existing config preserved." >&2
 fi
 
 # Seed the first wallpaper only if the user has not selected one before.
