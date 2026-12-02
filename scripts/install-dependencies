@@ -11,7 +11,7 @@ needs_wallpaper_backend() {
 }
 
 # Verify Nerd Font glyphs and tray applets too, not only basic executables.
-if "$CHECK"; then
+if "$CHECK" && command -v powerprofilesctl >/dev/null 2>&1; then
     echo "Required TQQ rice dependencies and desktop icons are already installed."
     exit 0
 fi
@@ -89,7 +89,13 @@ case "${ID:-}" in
             echo "deb http://deb.debian.org/debian trixie-backports main" | run_privileged tee /etc/apt/sources.list.d/tqq-trixie-backports.list >/dev/null
         fi
         run_privileged apt-get update
-        packages=(curl util-linux fastfetch dunst swaybg waybar network-manager-applet adwaita-icon-theme fontconfig fonts-font-awesome fonts-noto-color-emoji fonts-jetbrains-mono hicolor-icon-theme python3 cargo rustc pkg-config libgtk-4-dev libgtk4-layer-shell-dev playerctl pavucontrol network-manager network-manager-gnome blueman brightnessctl lm-sensors)
+        packages=(curl util-linux fastfetch dunst swaybg waybar network-manager-applet adwaita-icon-theme fontconfig fonts-font-awesome fonts-noto-color-emoji fonts-jetbrains-mono hicolor-icon-theme python3 cargo rustc pkg-config libgtk-4-dev libgtk4-layer-shell-dev playerctl pavucontrol network-manager network-manager-gnome blueman bluez brightnessctl lm-sensors)
+        # Keep an already installed compatible power management service.
+        if ! command -v powerprofilesctl >/dev/null 2>&1; then
+            if ! run_privileged apt-get install -y --no-remove power-profiles-daemon; then
+                echo "Warning: power profiles unavailable; existing power management preserved." >&2
+            fi
+        fi
         if ! command -v wpctl >/dev/null 2>&1; then
             packages+=(pipewire-bin wireplumber)
         fi
@@ -112,7 +118,12 @@ case "${ID:-}" in
         install_matugen
         ;;
     arch|endeavouros|manjaro|cachyos)
-        packages=(curl util-linux quickshell fastfetch playerctl pavucontrol networkmanager network-manager-applet blueman brightnessctl lm_sensors dunst swaybg waybar ttf-nerd-fonts-symbols adwaita-icon-theme fontconfig ttf-font-awesome noto-fonts-emoji ttf-jetbrains-mono hicolor-icon-theme python rust cargo pkgconf gtk4 gtk4-layer-shell)
+        packages=(curl util-linux quickshell fastfetch playerctl pavucontrol networkmanager network-manager-applet blueman bluez brightnessctl lm_sensors dunst swaybg waybar ttf-nerd-fonts-symbols adwaita-icon-theme fontconfig ttf-font-awesome noto-fonts-emoji ttf-jetbrains-mono hicolor-icon-theme python rust cargo pkgconf gtk4 gtk4-layer-shell)
+        # Keep an already installed compatible power management service.
+        if ! command -v powerprofilesctl >/dev/null 2>&1; then
+            echo "Installing power profile support..."
+            packages+=(power-profiles-daemon)
+        fi
         if ! command -v wpctl >/dev/null 2>&1; then
             packages+=(pipewire wireplumber)
         fi
@@ -130,7 +141,11 @@ case "${ID:-}" in
         fi
         ;;
     fedora)
-        packages=(curl util-linux quickshell fastfetch playerctl pavucontrol NetworkManager-bluetooth NetworkManager-gnome blueman brightnessctl lm_sensors dunst swaybg waybar network-manager-applet adwaita-icon-theme fontconfig fontawesome-fonts google-noto-color-emoji-fonts jetbrains-mono-fonts hicolor-icon-theme python3 cargo rust gtk4-devel gtk4-layer-shell-devel pkgconf-pkg-config)
+        packages=(curl util-linux quickshell fastfetch playerctl pavucontrol NetworkManager-bluetooth NetworkManager-gnome blueman bluez brightnessctl lm_sensors dunst swaybg waybar network-manager-applet adwaita-icon-theme fontconfig fontawesome-fonts google-noto-color-emoji-fonts jetbrains-mono-fonts hicolor-icon-theme python3 cargo rust gtk4-devel gtk4-layer-shell-devel pkgconf-pkg-config)
+        # Do not replace Fedora's existing TuneD power management stack.
+        if ! command -v powerprofilesctl >/dev/null 2>&1; then
+            echo "Power profiles: retaining Fedora's existing backend; install a compatible powerprofilesctl separately if available."
+        fi
         if ! command -v wpctl >/dev/null 2>&1; then
             packages+=(pipewire-utils wireplumber)
         fi
@@ -150,7 +165,12 @@ case "${ID:-}" in
         install_matugen
         ;;
     opensuse*|opensuse-tumbleweed|opensuse-leap)
-        packages=(curl util-linux quickshell fastfetch playerctl pavucontrol NetworkManager-bluetooth blueman lm_sensors dunst swaybg waybar network-manager-applet adwaita-icon-theme fontconfig fontawesome-fonts jetbrains-mono-fonts hicolor-icon-theme python3 cargo rust pkg-config gtk4-devel)
+        packages=(curl util-linux quickshell fastfetch playerctl pavucontrol NetworkManager-bluetooth blueman bluez lm_sensors dunst swaybg waybar network-manager-applet adwaita-icon-theme fontconfig fontawesome-fonts jetbrains-mono-fonts hicolor-icon-theme python3 cargo rust pkg-config gtk4-devel)
+        # Keep an already installed compatible power management service.
+        if ! command -v powerprofilesctl >/dev/null 2>&1; then
+            echo "Installing power profile support..."
+            packages+=(power-profiles-daemon)
+        fi
         if ! command -v wpctl >/dev/null 2>&1; then
             packages+=(pipewire wireplumber)
         fi

@@ -3,7 +3,7 @@ set -u
 
 export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
 
-required=(niri fastfetch flock dunst dunstctl waybar nm-applet blueman-applet fc-list fc-cache matugen quickshell playerctl wpctl pavucontrol nmcli blueman-manager brightnessctl curl python3 cargo rustc pkg-config pgrep pkill)
+required=(niri fastfetch flock dunst dunstctl waybar nm-applet blueman-applet fc-list fc-cache matugen quickshell playerctl wpctl pavucontrol nmcli blueman-manager bluetoothctl brightnessctl curl python3 cargo rustc pkg-config pgrep pkill)
 missing=()
 for command_name in "${required[@]}"; do
     command -v "$command_name" >/dev/null 2>&1 || missing+=("$command_name")
@@ -24,6 +24,11 @@ if command -v fc-list >/dev/null 2>&1; then
     if ! fc-list -f '%{family}\n' | grep -E 'FontAwesome|Font Awesome' >/dev/null; then
         missing+=("FontAwesome icons (install fonts-font-awesome)")
     fi
+fi
+
+# Power profiles are optional on unsupported hardware or conflicting services.
+if ! command -v powerprofilesctl >/dev/null 2>&1; then
+    echo "Optional power profile support missing: powerprofilesctl (power-profiles-daemon)."
 fi
 
 if ((${#missing[@]} == 0)); then
