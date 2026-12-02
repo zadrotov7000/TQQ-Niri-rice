@@ -43,6 +43,39 @@ PanelWindow {
     property var barModules: []
     property var barSelection: ({})
     property string barStatus: ""
+    property int activeTab: 0
+    property var wallpaperItems: []
+    property string wallpaperStatus: ""
+    property string wallpaperOperation: ""
+    property string wallpaperPath: ""
+    property string browsePath: Quickshell.env("HOME")
+    property string browseParent: Quickshell.env("HOME")
+    property var browseItems: []
+    property string browseStatus: ""
+
+    function switchTab(index) {
+        activeTab = index;
+        if (index === 2 && !wallRead.running) wallRead.running = true;
+        if (index === 3 && !barRead.running && !barSave.running) {
+            barStatus = "Choose which modules to show.";
+            barRead.running = true;
+        }
+    }
+
+    function wallpaperAction(operation, path) {
+        if (wallAction.running || wallRead.running) return;
+        wallpaperOperation = operation;
+        wallpaperPath = path;
+        wallpaperStatus = "Working…";
+        wallAction.running = true;
+    }
+
+    function browseFolder(path) {
+        if (wallBrowse.running) return;
+        browsePath = path;
+        browseStatus = "Loading folder…";
+        wallBrowse.running = true;
+    }
 
     property color bg: "#111014"
     property color surface: "#211e25"
@@ -555,49 +588,128 @@ PanelWindow {
         id: barSave
         command: [Quickshell.env("HOME") + "/.local/bin/tqq-bar-settings", "apply", JSON.stringify(root.barSelection)]
         onExited: function(code, status) {
-            if (code === 0) { barDialog.close(); }
+            if (code === 0) { root.barStatus = "Bar settings saved."; }
             else root.barStatus = "Could not save bar configuration.";
         }
     }
 
-    TqqDialog {
-        id: barDialog
-        title: "TQQ Bar · Right side"
-        width: 390
-        onOpened: {
-            root.barStatus = "Choose which modules to show.";
-            root.barModules = [];
-            root.barSelection = {};
-            barRead.running = true;
+    Process {
+        id: wallRead
+        command: [Quickshell.env("HOME") + "/.local/bin/tqq-wallpapers", "list"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { root.wallpaperItems = JSON.parse(text); }
+                catch (error) { root.wallpaperStatus = "Could not read wallpaper library."; }
+            }
         }
+        onExited: function(code, status) {
+            if (code !== 0) root.wallpaperStatus = "Could not read wallpaper library.";
+        }
+    }
+
+    Process {
+        id: wallAction
+        command: [Quickshell.env("HOME") + "/.local/bin/tqq-wallpapers", root.wallpaperOperation, root.wallpaperPath]
+        stdout: StdioCollector {
+            onStreamFinished: { if (text.trim().length) root.wallpaperStatus = text.trim(); }
+        }
+        stderr: StdioCollector {
+            onStreamFinished: { if (text.trim().length) root.wallpaperStatus = text.trim(); }
+        }
+        onExited: function(code, status) {
+            if (code !== 0 && root.wallpaperStatus === "Working…")
+                root.wallpaperStatus = "Wallpaper action failed.";
+            if (!wallRead.running) wallRead.running = true;
+            if (code === 0 && root.wallpaperOperation !== "add" && !paletteProcess.running)
+                paletteProcess.running = true;
+        }
+    }
+
+    Process {
+        id: wallBrowse
+        command: [Quickshell.env("HOME") + "/.local/bin/tqq-wallpapers", "browse", root.browsePath]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const result = JSON.parse(text);
+                    root.browsePath = result.folder;
+                    folderField.text = result.folder;
+                    root.browseParent = result.parent;
+                    root.browseItems = result.items;
+                    root.browseStatus = result.items.length ? "" : "No visible folders or images.";
+                } catch (error) { root.browseStatus = "Could not open folder."; }
+            }
+        }
+        onExited: function(code, status) {
+            if (code !== 0) root.browseStatus = "Could not open folder. Check the path.";
+        }
+    }
+
+    TqqDialog {
+        id: wallpaperRemoveDialog
+        property string targetPath: ""
+        title: "Remove wallpaper?"
+        standardButtons: Dialog.Cancel | Dialog.Ok
+        onAccepted: root.wallpaperAction("remove", targetPath)
+        contentItem: Text {
+            text: "Remove this wallpaper from the local library? A backup will be kept. If it is active, another wallpaper will be applied first."
+            color: root.fg
+            wrapMode: Text.WordWrap
+        }
+    }
+
+    TqqDialog {
+        id: wallpaperBrowser
+        title: "Add wallpaper"
+        width: Math.min(560, panel.width - 30)
+        onOpened: root.browseFolder(root.browsePath)
         contentItem: ColumnLayout {
-            spacing: 6
-            Text { text: root.barStatus; color: root.muted; wrapMode: Text.WordWrap; Layout.fillWidth: true }
-            Repeater {
-                model: root.barModules
+            spacing: 8
+            RowLayout {
+                Layout.fillWidth: true
+                TqqButton {
+                    text: "Up"
+                    enabled: !wallBrowse.running
+                    onClicked: root.browseFolder(root.browseParent)
+                }
+                TextField {
+                    id: folderField
+                    Layout.fillWidth: true
+                    text: root.browsePath
+                    color: root.fg
+                    selectByMouse: true
+                    onAccepted: root.browseFolder(text)
+                    background: Rectangle { radius: 8; color: root.bg; border.color: root.accent }
+                }
+                TqqButton {
+                    text: "Go"
+                    enabled: !wallBrowse.running
+                    onClicked: root.browseFolder(folderField.text)
+                }
+            }
+            Text { text: root.browseStatus; color: root.muted; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+            ListView {
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(270, panel.height * 0.45)
+                clip: true
+                spacing: 4
+                model: root.browseItems
+                ScrollBar.vertical: ScrollBar {}
                 delegate: TqqButton {
                     required property var modelData
-                    Layout.fillWidth: true
-                    implicitHeight: 31
-                    text: (root.barSelection[modelData.key] ? "✓  " : "○  ") + modelData.label
-                    enabled: !barSave.running
+                    width: ListView.view.width - 12
+                    text: (modelData.directory ? "Folder  ·  " : "Image  ·  ") + modelData.name
+                    enabled: !wallBrowse.running && !wallAction.running && !wallRead.running
                     onClicked: {
-                        const next = Object.assign({}, root.barSelection);
-                        next[modelData.key] = !next[modelData.key];
-                        root.barSelection = next;
+                        if (modelData.directory) root.browseFolder(modelData.path);
+                        else {
+                            wallpaperBrowser.close();
+                            root.wallpaperAction("add", modelData.path);
+                        }
                     }
                 }
             }
-            RowLayout {
-                Layout.fillWidth: true
-                TqqButton { text: "Cancel"; Layout.fillWidth: true; enabled: !barSave.running; onClicked: barDialog.close() }
-                TqqButton {
-                    text: barSave.running ? "Saving…" : "Apply"
-                    Layout.fillWidth: true
-                    enabled: root.barModules.length > 0 && !barRead.running && !barSave.running
-                    onClicked: barSave.running = true
-                }
-            }
+            TqqButton { text: "Cancel"; Layout.fillWidth: true; onClicked: wallpaperBrowser.close() }
         }
     }
 
@@ -627,8 +739,8 @@ PanelWindow {
         id: panel
         anchors.horizontalCenter: parent.horizontalCenter
         y: Math.max(58, parent.height * 0.075) + root.panelOffset
-        width: Math.min(parent.width * 0.62, 1040)
-        height: Math.min(parent.height * 0.76, parent.height - Math.max(58, parent.height * 0.075) - 28)
+        width: Math.min(parent.width * 0.92, 1040)
+        height: Math.min(parent.height * 0.84, parent.height - Math.max(58, parent.height * 0.075) - 20)
         opacity: 0
         radius: 22
         color: root.bg
@@ -649,7 +761,7 @@ PanelWindow {
                     text: "⚙"
                     Layout.preferredWidth: 44
                     Layout.preferredHeight: 36
-                    onClicked: barDialog.open()
+                    onClicked: root.switchTab(3)
                     ToolTip.visible: hovered
                     ToolTip.text: "Bar settings"
                 }
@@ -689,6 +801,38 @@ PanelWindow {
             }
 
             RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                Repeater {
+                    model: ["Overview", "System", "Wallpapers", "Bar", "Settings"]
+                    delegate: TqqButton {
+                        id: tabButton
+                        required property int index
+                        required property string modelData
+                        Layout.fillWidth: true
+                        text: modelData
+                        onClicked: root.switchTab(index)
+                        background: Rectangle {
+                            radius: 10
+                            color: root.activeTab === tabButton.index ? root.accent
+                                : tabButton.hovered ? Qt.alpha(root.accent, 0.18) : root.surface
+                            border.color: root.activeTab === tabButton.index ? root.accent : Qt.alpha(root.accent, 0.18)
+                            Behavior on color { ColorAnimation { duration: 150 } }
+                        }
+                        contentItem: Text {
+                            text: tabButton.text
+                            color: root.activeTab === tabButton.index ? root.accentForeground : root.fg
+                            font.pixelSize: 12
+                            font.bold: root.activeTab === tabButton.index
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                        }
+                    }
+                }
+            }
+
+            RowLayout {
+                visible: root.activeTab === 0
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 spacing: 18
@@ -891,6 +1035,7 @@ PanelWindow {
             }
 
             RowLayout {
+                visible: root.activeTab === 1
                 Layout.fillWidth: true
                 spacing: 10
                 Rectangle {
@@ -1027,7 +1172,161 @@ PanelWindow {
                 }
             }
 
+            ColumnLayout {
+                visible: root.activeTab === 2
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                spacing: 8
+                RowLayout {
+                    Layout.fillWidth: true
+                    Text {
+                        text: "WALLPAPER LIBRARY  ·  " + root.wallpaperItems.length
+                        color: root.accent
+                        font.bold: true
+                        font.pixelSize: 12
+                    }
+                    Item { Layout.fillWidth: true }
+                    TqqButton {
+                        text: "Reload"
+                        enabled: !wallRead.running && !wallAction.running
+                        onClicked: wallRead.running = true
+                    }
+                    TqqButton {
+                        text: "+ Add wallpaper"
+                        enabled: !wallRead.running && !wallAction.running
+                        onClicked: wallpaperBrowser.open()
+                    }
+                }
+                GridView {
+                    id: wallpaperGrid
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+                    cellWidth: Math.floor(width / Math.max(1, Math.floor(width / 190)))
+                    cellHeight: 169
+                    model: root.activeTab === 2 ? root.wallpaperItems : []
+                    ScrollBar.vertical: ScrollBar {}
+                    delegate: Rectangle {
+                        id: wallpaperCard
+                        required property var modelData
+                        width: wallpaperGrid.cellWidth - 10
+                        height: wallpaperGrid.cellHeight - 10
+                        radius: 12
+                        color: root.surface
+                        border.width: 1
+                        border.color: modelData.active ? root.accent : Qt.alpha(root.accent, 0.18)
+                        ColumnLayout {
+                            anchors.fill: parent
+                            anchors.margins: 7
+                            spacing: 4
+                            Image {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                source: wallpaperCard.modelData.url
+                                sourceSize.width: 320
+                                sourceSize.height: 180
+                                fillMode: Image.PreserveAspectFit
+                                asynchronous: true
+                                cache: false
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: (wallpaperCard.modelData.active ? "✓ " : "") + wallpaperCard.modelData.name
+                                color: root.fg
+                                elide: Text.ElideRight
+                                font.pixelSize: 11
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: wallpaperCard.modelData.collection
+                                color: root.muted
+                                elide: Text.ElideRight
+                                font.pixelSize: 10
+                            }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                TqqButton {
+                                    Layout.fillWidth: true
+                                    implicitHeight: 28
+                                    text: wallpaperCard.modelData.active ? "Active" : "Apply"
+                                    enabled: !wallpaperCard.modelData.active && !wallRead.running && !wallAction.running
+                                    onClicked: root.wallpaperAction("apply", wallpaperCard.modelData.path)
+                                }
+                                TqqButton {
+                                    Layout.fillWidth: true
+                                    implicitHeight: 28
+                                    text: "Remove"
+                                    enabled: root.wallpaperItems.length > 1 && !wallRead.running && !wallAction.running
+                                    onClicked: {
+                                        wallpaperRemoveDialog.targetPath = wallpaperCard.modelData.path;
+                                        wallpaperRemoveDialog.open();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: root.wallpaperStatus.length ? root.wallpaperStatus : "Your images appear in the Win+B gallery. Changes are local."
+                    color: root.muted
+                    wrapMode: Text.WordWrap
+                    font.pixelSize: 11
+                }
+            }
+
+            ColumnLayout {
+                visible: root.activeTab === 3
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                spacing: 8
+                Text { text: "BAR MODULES"; color: root.accent; font.bold: true; font.pixelSize: 13 }
+                Text { text: root.barStatus; color: root.muted; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                ListView {
+                    id: barList
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+                    spacing: 6
+                    model: root.barModules
+                    ScrollBar.vertical: ScrollBar {}
+                    delegate: TqqButton {
+                        required property var modelData
+                        width: barList.width - 12
+                        text: (root.barSelection[modelData.key] ? "✓  " : "○  ") + modelData.label
+                        enabled: !barSave.running && !barRead.running
+                        onClicked: {
+                            const next = Object.assign({}, root.barSelection);
+                            next[modelData.key] = !next[modelData.key];
+                            root.barSelection = next;
+                        }
+                    }
+                }
+                TqqButton {
+                    text: barSave.running ? "Saving…" : "Apply bar settings"
+                    enabled: root.barModules.length > 0 && !barRead.running && !barSave.running
+                    Layout.fillWidth: true
+                    onClicked: barSave.running = true
+                }
+            }
+
+            ColumnLayout {
+                visible: root.activeTab === 4
+                Layout.fillWidth: true
+                spacing: 8
+                Text { text: "PERSONAL SETTINGS"; color: root.accent; font.bold: true; font.pixelSize: 13 }
+                TqqButton {
+                    text: "Weather location  ·  " + root.weatherRegion
+                    Layout.fillWidth: true
+                    onClicked: regionDialog.open()
+                }
+            }
+            Item {
+                visible: root.activeTab === 1 || root.activeTab === 4
+                Layout.fillHeight: true
+            }
             RowLayout {
+                visible: root.activeTab === 4
                 Layout.fillWidth: true
                 Text { text: "CONTROL CENTER"; color: root.muted; font.pixelSize: 9; font.letterSpacing: 1 }
                 TqqButton {

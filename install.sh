@@ -246,7 +246,7 @@ if [[ -e "$LOCAL_BIN/tqq-wallpaper-gallery" ]]; then
 fi
 progress_run 75 "Building Rust wallpaper gallery" bash "$ROOT/scripts/build-wallpaper-gallery" "$LOCAL_BIN/tqq-wallpaper-gallery"
 
-cp -an "$ROOT/wallpapers/." "$DATA_HOME/tqq-niri-rice/wallpapers/"
+WALLPAPER_DIR="$DATA_HOME/tqq-niri-rice/wallpapers" python3 "$ROOT/scripts/tqq-wallpapers" seed "$ROOT/wallpapers"
 progress_mark 79 "Copying wallpapers"
 
 if [[ -e "$LOCAL_BIN/tqq-core" ]]; then
@@ -258,7 +258,7 @@ progress_run 82 "Building Rust core" bash "$ROOT/scripts/build-core" "$LOCAL_BIN
 # Install only the launchers and helpers used by the current Quickshell setup.
 for script_name in \
     select-wallpaper tqq-refresh-rice tqq-dashboard tqq-launcher tqq-wifi tqq-switcher \
-    tqq-region tqq-lock-screen tqq-avatar tqq-layout tqq-bar-settings tqq-bar-stats configure-fastfetch-autostart \
+    tqq-region tqq-lock-screen tqq-avatar tqq-wallpapers tqq-layout tqq-bar-settings tqq-bar-stats configure-fastfetch-autostart \
     check-dependencies install-dependencies install-icon-fonts restore-niri-default; do
     source_file="$ROOT/scripts/$script_name"
     if [[ ! -f "$source_file" ]]; then
