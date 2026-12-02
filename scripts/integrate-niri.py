@@ -6,7 +6,10 @@ from pathlib import Path
 import json
 import re
 import shutil
+import subprocess
 import sys
+import tempfile
+from datetime import datetime
 
 
 def find_block_end(text: str, opening: int) -> int:
@@ -81,7 +84,48 @@ def normalize_key(key: str) -> tuple[str, ...]:
     return tuple(sorted(modifiers) + [parts[-1]])
 
 
+def remove_network_applet(text: str) -> str:
+    """Remove only standalone legacy nm-applet startup commands."""
+    return re.sub(
+        r'(?m)^[ \t]*(?:spawn-at-startup[ \t]+"nm-applet"(?:[ \t]+"--indicator")?|spawn-sh-at-startup[ \t]+"nm-applet(?: --indicator)?")[ \t]*;?[ \t]*(?://[^\n]*)?(?:\n|$)',
+        "",
+        text,
+    )
+
+
+def update_network_applet(config_path: Path) -> int:
+    """Back up and validate a focused edit without rebuilding any binds."""
+    if config_path.is_symlink() or not config_path.is_file():
+        raise ValueError("Expected a regular Niri configuration file; no changes made")
+    original = config_path.read_text()
+    updated = remove_network_applet(original)
+    if updated == original:
+        print("No legacy nm-applet startup found; Niri config unchanged.")
+        return 0
+    with tempfile.NamedTemporaryFile(
+        mode="w", encoding="utf-8", suffix=".kdl",
+        prefix=".tqq-wifi-", dir=config_path.parent, delete=False,
+    ) as candidate:
+        candidate.write(updated)
+        candidate_path = Path(candidate.name)
+    try:
+        if subprocess.run(["niri", "validate", "--config", str(candidate_path)]).returncode:
+            raise ValueError("Niri validation failed; original configuration unchanged")
+        backup = config_path.with_name(
+            config_path.name + ".tqq-wifi-" + datetime.now().strftime("%Y%m%d-%H%M%S-%f") + ".bak"
+        )
+        shutil.copy2(config_path, backup)
+        shutil.copymode(config_path, candidate_path)
+        candidate_path.replace(config_path)
+        print(f"Removed legacy nm-applet startup. Backup: {backup}")
+    finally:
+        candidate_path.unlink(missing_ok=True)
+    return 0
+
+
 def main() -> int:
+    if len(sys.argv) == 3 and sys.argv[1] == "--wifi-only":
+        return update_network_applet(Path(sys.argv[2]))
     if len(sys.argv) != 3:
         print(f"Usage: {sys.argv[0]} NIRI_CONFIG LOCAL_BIN_DIR", file=sys.stderr)
         return 2
@@ -89,6 +133,7 @@ def main() -> int:
     config_path = Path(sys.argv[1])
     local_bin = Path(sys.argv[2])
     text = config_path.read_text() if config_path.exists() else ""
+    text = remove_network_applet(text)
 
     # Remove a standalone terminal-only shortcut left by the focused updater,
     # before rebuilding the managed TQQ bind block on a full install.
@@ -321,9 +366,7 @@ def main() -> int:
     startup_apps = ["dunst"]
     if shutil.which("waybar"):
         startup_apps.append("waybar")
-        # These applets supply the network and Bluetooth status tray icons.
-        if shutil.which("nm-applet"):
-            startup_apps.append("nm-applet")
+        # Waybar and TQQ Wi-Fi handle networking; keep the Bluetooth tray applet.
         if shutil.which("blueman-applet"):
             startup_apps.append("blueman-applet")
     for app in startup_apps:
@@ -331,8 +374,7 @@ def main() -> int:
             r"(?m)^\s*(?:spawn-at-startup|spawn-sh-at-startup)\b[^\n]*\b" + app + r"\b",
             text,
         ):
-            args = ' "--indicator"' if app == "nm-applet" else ""
-            startup_entries.append(f"spawn-at-startup {json.dumps(app)}{args}")
+            startup_entries.append(f"spawn-at-startup {json.dumps(app)}")
     restore_cmd = json.dumps(str(local_bin / "select-wallpaper"), ensure_ascii=False)
     if not re.search(r"(?m)^\s*spawn-at-startup\s+\"[^\"]*select-wallpaper\"[^\n]*--restore", text):
         startup_entries.append(f"spawn-at-startup {restore_cmd} \"--restore\"")
@@ -363,7 +405,7 @@ def main() -> int:
     config_path.write_text(text)
     print(
         "Preserved user Niri settings; migrated legacy rice labels, removed the duplicate Kitty rule, "
-        f"and added TQQ wallpaper ({wallpaper_key}), Quickshell Wi-Fi ({wifi_key}), radial Alt+Tab, dashboard ({dashboard_key}), lock ({lock_key}), launcher ({launcher_key}), terminal (Mod+Return), screenshots ({screenshot_key or 'Print'}), native workspace/audio controls, and Dunst/Waybar/network applet startup when available."
+        f"and added TQQ wallpaper ({wallpaper_key}), Quickshell Wi-Fi ({wifi_key}), radial Alt+Tab, dashboard ({dashboard_key}), lock ({lock_key}), launcher ({launcher_key}), terminal (Mod+Return), screenshots ({screenshot_key or 'Print'}), native workspace/audio controls, and Dunst/Waybar/Bluetooth applet startup when available."
     )
     return 0
 
