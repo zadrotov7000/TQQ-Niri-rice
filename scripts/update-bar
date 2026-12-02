@@ -2,7 +2,7 @@
 set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "$0")/.." && pwd)"
 export TQQ_ROOT="$ROOT"
-export PATH="$HOME/.local/bin:$PATH"
+export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
 if [[ -z "${NIRI_SOCKET:-}" ]]; then
     echo "Run inside Niri, not Budgie." >&2; exit 1
 fi
@@ -13,6 +13,11 @@ state="${XDG_STATE_HOME:-$HOME/.local/state}/tqq-niri-rice"
 mkdir -p "$state"
 exec 9>"$state/update-bar.lock"
 flock -n 9 || { echo "Another bar update is running."; exit 1; }
+# Build into a staging directory; no installed files change if Cargo fails.
+stage="$(mktemp -d "$state/core-build.XXXXXX")"
+trap 'rm -rf -- "$stage"' EXIT
+bash "$ROOT/scripts/build-core" "$stage/tqq-core"
+export TQQ_CORE_STAGE="$stage/tqq-core"
 
 # Prepare assets and a validated candidate startup configuration. Waybar stays
 # running until Quickshell reports a live IPC endpoint.
@@ -33,8 +38,9 @@ assets = {
     config / "quickshell/tqq-dashboard/shell.qml": root / "quickshell/tqq-dashboard/shell.qml",
     config / "matugen/templates/tqq-colors.json": root / "config/matugen/templates/tqq-colors.json",
 }
-for name in ("tqq-bar-stats", "tqq-bar-settings", "tqq-layout", "tqq-refresh-rice"):
+for name in ("tqq-bar-stats", "tqq-bar-settings", "tqq-layout", "tqq-avatar", "tqq-refresh-rice"):
     assets[home / ".local/bin" / name] = root / "scripts" / name
+assets[home / ".local/bin/tqq-core"] = Path(os.environ["TQQ_CORE_STAGE"])
 for path in [niri, *assets]:
     if path.is_symlink() or any(p.is_symlink() for p in path.parents):
         raise SystemExit(f"Symlink-managed path; no changes made: {path}")

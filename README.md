@@ -305,3 +305,17 @@ bash scripts/update-bar
 ```
 
 The updater validates the new Niri startup configuration and waits for the Quickshell IPC endpoint before stopping Waybar. The previous startup and changed files are backed up. If the bar fails, inspect `~/.local/state/tqq-niri-rice/bar.log`. To select modules, reopen Control Center and click its gear. The module selection is stored in `~/.config/tqq-niri-rice/bar.json`. Disk is disabled by default; CPU and RAM can be enabled in the menu. The current implementation shows one panel on the default output.
+
+### Rust runtime core
+
+TQQ Core replaces the Python runtime helpers for telemetry, keyboard layouts,
+bar settings and avatars. The original command names are retained as tiny shell
+launchers. Layout events use the Niri Unix socket directly; telemetry reads Linux
+kernel counters and still calls wpctl/dunstctl for their existing interfaces.
+The bar and layout OSD use separate core instances, not one shared daemon.
+The installer and Niri config migration still use Python, only when invoked.
+
+To upgrade an existing installation, use `git pull --ff-only` and
+`bash scripts/update-bar` in Niri. Cargo builds one job at a time; the binary
+is built and smoke-tested before installed files are changed. This does not
+rebuild the wallpaper gallery. Existing module selections and avatars remain.

@@ -33,6 +33,11 @@ for script in \
     "$ROOT/scripts/restore-niri-default" \
     "$ROOT/scripts/apply-windowfx" \
     "$ROOT/scripts/build-wallpaper-gallery" \
+    "$ROOT/scripts/build-core" \
+    "$ROOT/scripts/tqq-avatar" \
+    "$ROOT/scripts/tqq-layout" \
+    "$ROOT/scripts/tqq-bar-settings" \
+    "$ROOT/scripts/tqq-bar-stats" \
     "$ROOT/scripts/select-wallpaper" \
     "$ROOT/scripts/tqq-refresh-rice" \
     "$ROOT/scripts/tqq-dashboard" \
@@ -52,7 +57,7 @@ for script in \
 done
 
 # Compile Python helpers in memory so syntax checks do not leave __pycache__ files.
-python3 - "$ROOT/scripts/integrate-niri.py" "$ROOT/scripts/tqq-avatar" "$ROOT/scripts/tqq-layout" "$ROOT/scripts/tqq-bar-settings" "$ROOT/scripts/tqq-bar-stats" <<'PYCHECK'
+python3 - "$ROOT/scripts/integrate-niri.py" <<'PYCHECK'
 from pathlib import Path
 import sys
 
@@ -242,6 +247,12 @@ progress_run 75 "Building Rust wallpaper gallery" bash "$ROOT/scripts/build-wall
 
 cp -an "$ROOT/wallpapers/." "$DATA_HOME/tqq-niri-rice/wallpapers/"
 progress_mark 79 "Copying wallpapers"
+
+if [[ -e "$LOCAL_BIN/tqq-core" ]]; then
+    mkdir -p "$BACKUP/local-bin"
+    cp -a "$LOCAL_BIN/tqq-core" "$BACKUP/local-bin/tqq-core"
+fi
+progress_run 82 "Building Rust core" bash "$ROOT/scripts/build-core" "$LOCAL_BIN/tqq-core"
 
 # Install only the launchers and helpers used by the current Quickshell setup.
 for script_name in \

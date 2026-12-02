@@ -12,11 +12,10 @@ mkdir -p "$BACKUP" "$LOCAL_BIN"
 chmod 700 "$BACKUP"
 
 bash -n "$ROOT/scripts/tqq-lock-screen"
-python3 - "$ROOT/scripts/tqq-avatar" <<'PY'
-from pathlib import Path
-import sys
-compile(Path(sys.argv[1]).read_text(encoding="utf-8"), sys.argv[1], "exec")
-PY
+bash -n "$ROOT/scripts/tqq-avatar"
+stage="$(mktemp -d "$STATE_HOME/core-build.XXXXXX")"
+trap 'rm -rf -- "$stage"' EXIT
+bash "$ROOT/scripts/build-core" "$stage/tqq-core"
 
 for panel in tqq-lock tqq-dashboard; do
     source="$ROOT/quickshell/$panel/shell.qml"
@@ -27,7 +26,7 @@ for panel in tqq-lock tqq-dashboard; do
         exit 1
     fi
 done
-if [[ -L "$LOCAL_BIN/tqq-avatar" || -L "$LOCAL_BIN/tqq-lock-screen" ]]; then
+if [[ -L "$LOCAL_BIN/tqq-avatar" || -L "$LOCAL_BIN/tqq-lock-screen" || -L "$LOCAL_BIN/tqq-core" ]]; then
     echo "A TQQ launcher is symlink-managed; refusing to overwrite it." >&2
     exit 1
 fi
@@ -44,6 +43,9 @@ done
 if [[ -f "$LOCAL_BIN/tqq-avatar" ]]; then
     cp -p -- "$LOCAL_BIN/tqq-avatar" "$BACKUP/tqq-avatar"
 fi
+if [[ -f "$LOCAL_BIN/tqq-core" ]]; then cp -p "$LOCAL_BIN/tqq-core" "$BACKUP/tqq-core"; fi
+# Replace atomically, since the current bar may still have the old ELF open.
+mv -fT -- "$stage/tqq-core" "$LOCAL_BIN/tqq-core"
 install -m 0755 "$ROOT/scripts/tqq-avatar" "$LOCAL_BIN/tqq-avatar"
 if [[ -f "$LOCAL_BIN/tqq-lock-screen" ]]; then
     cp -p -- "$LOCAL_BIN/tqq-lock-screen" "$BACKUP/tqq-lock-screen"
