@@ -14,7 +14,7 @@ A customizable Niri desktop rice inspired by *The Quintessential Quintuplets*, c
 - **Wallpaper gallery:** a transparent Rust/GTK4 Layer Shell surface opens above the desktop. **Mod+B toggles** the gallery: first press opens, second closes, without spawning extra copies. Escape closes it too. Browse with Left/Right or the mouse wheel, click a side card to move, and press Enter to apply.
 - **Wallpaper transition:** the repository uses `awww` when available. Wallpaper changes use a circular center-out reveal; `swaybg` remains the fallback. Wallpaper changes regenerate Matugen colors and do not reload the Niri config.
 - **Wallpaper persistence:** the selected image is restored when Niri starts.
-- **Waybar Island:** compact dark pills with smooth borders cycling through the wallpaper-derived Matugen `primary`, `secondary` and `tertiary` colors (Waybar only). The launcher, clock, network, volume, disk and notification icons use Font Awesome 4 glyphs, provided by Debian's `fonts-font-awesome` package, with Nerd Fonts as optional fallback. NetworkManager and Blueman applets start with Niri when present. Clicking Waybar's Wi-Fi icon opens TQQ Wi-Fi.
+- **Waybar Island:** compact dark pills with smooth borders cycling through the wallpaper-derived Matugen `primary`, `secondary` and `tertiary` colors (Waybar only). The launcher, clock, network, volume, disk and notification icons use Font Awesome 4 glyphs, provided by Debian's `fonts-font-awesome` package, with Nerd Fonts as optional fallback. Blueman starts with Niri when present. Waybar shows the only TQQ Wi-Fi indicator; clicking it opens TQQ Wi-Fi. The legacy nm-applet is no longer started by TQQ.
 - **Dunst:** lightweight notifications and notification history; the Waybar bell restores the latest notification and right-click toggles Do Not Disturb. Media, network, brightness and volume controls stay in the Quickshell dashboard.
 - **TQQ Fastfetch:** Debian ASCII logo on the left, exactly four compact 45-column information boxes on the right: OS/Kernel/Shell, Terminal/WM, CPU/GPU, RAM/Swap. Fixed-width labels and shorter values prevent frame wrapping in an ordinary terminal window. Matugen recolors the borders and labels when the wallpaper changes.
 - **Kitty and Ghostty terminals:** optional matching dark-glass themes with Matugen colors. The installer selects the available terminal for **Win+Enter**; when both are installed, it lets you choose (Kitty by default without an interactive terminal). It stores the preference and keeps it until you change it; neither terminal is installed automatically.
@@ -253,3 +253,15 @@ The installer preserves existing Niri settings and unrelated keybindings. It res
 - `config/dunst/` and `config/waybar/` — notification and bar styling.
 - `scripts/` — installers, launchers, wallpaper handling, and Niri integration helpers.
 - `wallpapers/` — included TQQ wallpaper collection.
+
+### Fix duplicate Wi-Fi tray icons on existing installations
+
+Run from the existing repository while logged into Niri:
+
+```bash
+git pull --ff-only
+python3 scripts/integrate-niri.py --wifi-only "${XDG_CONFIG_HOME:-$HOME/.config}/niri/config.kdl"
+pkill -u "$(id -u)" -x nm-applet || true
+```
+
+The focused updater removes standalone legacy nm-applet startup entries, validates the candidate Niri configuration, and keeps a timestamped backup next to the original. It does not rebuild keybindings, uninstall packages, change NetworkManager, or modify other desktop environments' autostart settings. Bluetooth and the TQQ Wi-Fi panel remain available. Run the final command only in the Niri session; it stops the currently running applet for your user.
