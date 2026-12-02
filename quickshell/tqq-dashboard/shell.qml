@@ -44,6 +44,62 @@ PanelWindow {
     property var barSelection: ({})
     property string barStatus: ""
     property int activeTab: 0
+    property var systemState: ({radios: {wifi: null, bluetooth: null, wwan: null}, profiles: [], profile: "", battery: [], airplane: false, airplaneComplete: false, profileInstalled: false})
+    property var wifiNetworks: []
+    property string wifiStatus: "Select System to load networks."
+    property string controlStatus: ""
+    property bool requestRescan: false
+    property var systemCommand: []
+    property var wifiTarget: null
+    property var wifiConnectCommand: []
+    readonly property string systemHelper: Quickshell.env("HOME") + "/.local/bin/tqq-system"
+    readonly property bool systemBusy: systemAction.running || wifiConnect.running
+
+    function reloadSystem(rescan) {
+        if (rescan) requestRescan = true;
+        if (!systemStatus.running && !systemBusy && !wifiScan.running)
+            systemStatus.running = true;
+    }
+
+    function scanWifi(rescan) {
+        if (wifiScan.running || systemBusy) return;
+        if (systemState.radios.wifi !== true || systemState.airplane) {
+            wifiNetworks = [];
+            wifiStatus = systemState.airplane ? "Airplane mode enabled" :
+                         systemState.radios.wifi === false ? "Wi-Fi is off" : "Wi-Fi unavailable";
+            return;
+        }
+        wifiStatus = rescan ? "Scanning nearby networks…" : "Updating networks…";
+        wifiScan.command = [systemHelper, rescan ? "scan" : "networks"];
+        wifiScan.running = true;
+    }
+
+    function changeSystem(args) {
+        if (systemBusy || systemStatus.running || wifiScan.running) return;
+        controlStatus = "Applying settings…";
+        systemCommand = [systemHelper].concat(args);
+        systemAction.running = true;
+    }
+
+    function selectWifi(network) {
+        if (systemBusy || wifiScan.running || systemStatus.running || network.connected) return;
+        wifiTarget = network;
+        if (network.secured) {
+            wifiPassword.text = "";
+            wifiPasswordDialog.open();
+        } else {
+            connectWifi("");
+        }
+    }
+
+    function connectWifi(password) {
+        if (!wifiTarget || systemBusy) return;
+        const args = ["nmcli", "--wait", "25", "device", "wifi", "connect", wifiTarget.ssid];
+        if (password.length) args.push("password", password);
+        wifiConnectCommand = args;
+        wifiStatus = "Connecting…";
+        wifiConnect.running = true;
+    }
     property var wallpaperItems: []
     property string wallpaperStatus: ""
     property string wallpaperOperation: ""
@@ -71,6 +127,7 @@ PanelWindow {
 
     function switchTab(index) {
         activeTab = index;
+        if (index === 1) reloadSystem(true);
         if (index === 2 && !wallRead.running) wallRead.running = true;
         if (index === 3 && !barRead.running && !barSave.running) {
             barStatus = "Choose which modules to show.";
@@ -606,6 +663,130 @@ PanelWindow {
         onExited: function(code, status) {
             if (code === 0) { root.barStatus = "Bar settings saved."; }
             else root.barStatus = "Could not save bar configuration.";
+        }
+    }
+
+    Timer {
+        interval: 12000
+        running: root.activeTab === 1
+        repeat: true
+        onTriggered: root.reloadSystem(false)
+    }
+
+    Process {
+        id: systemStatus
+        command: [root.systemHelper, "status"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { root.systemState = JSON.parse(text); }
+                catch (error) { root.controlStatus = "Could not read system state."; }
+            }
+        }
+        onExited: function(code, status) {
+            if (code !== 0) {
+                root.controlStatus = "System helper unavailable.";
+                return;
+            }
+            if (root.activeTab === 1) {
+                const rescan = root.requestRescan;
+                root.requestRescan = false;
+                root.scanWifi(rescan);
+            }
+        }
+    }
+
+    Process {
+        id: systemAction
+        command: root.systemCommand
+        stderr: StdioCollector {
+            onStreamFinished: {
+                if (text.trim().length) root.controlStatus = text.trim();
+            }
+        }
+        onExited: function(code, status) {
+            if (code === 0) root.controlStatus = "Settings updated.";
+            else if (root.controlStatus === "Applying settings…")
+                root.controlStatus = "Could not change setting.";
+            root.reloadSystem(true);
+            root.refresh();
+        }
+    }
+
+    Process {
+        id: wifiScan
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const result = JSON.parse(text);
+                    root.wifiNetworks = result;
+                    const connected = result.find(n => n.connected);
+                    root.wifiStatus = connected ? "Connected · " + connected.ssid :
+                        result.length ? "Not connected · " + result.length + " networks" : "No networks found.";
+                } catch (error) {
+                    root.wifiNetworks = [];
+                    root.wifiStatus = "Could not read networks.";
+                }
+            }
+        }
+        onExited: function(code, status) {
+            if (code !== 0) {
+                root.wifiNetworks = [];
+                root.wifiStatus = "Scan failed. Check NetworkManager and Wi-Fi.";
+            }
+        }
+    }
+
+    Process {
+        id: wifiConnect
+        command: root.wifiConnectCommand
+        onExited: function(code, status) {
+            root.wifiConnectCommand = [];
+            wifiPassword.text = "";
+            root.controlStatus = code === 0 ? "Wi-Fi connected." : "Connection failed. Check the password or saved profile.";
+            root.reloadSystem(true);
+            root.refresh();
+        }
+    }
+
+    TqqDialog {
+        id: wifiPasswordDialog
+        title: "Connect to Wi-Fi"
+        standardButtons: Dialog.Cancel | Dialog.Ok
+        onAccepted: {
+            root.connectWifi(wifiPassword.text);
+            wifiPassword.text = "";
+        }
+        onRejected: wifiPassword.text = ""
+        contentItem: ColumnLayout {
+            spacing: 10
+            Text {
+                Layout.fillWidth: true
+                text: root.wifiTarget ? root.wifiTarget.ssid : ""
+                textFormat: Text.PlainText
+                color: root.fg
+                wrapMode: Text.Wrap
+            }
+            Text {
+                Layout.fillWidth: true
+                text: "Enter the network password, or leave empty to try a saved connection."
+                color: root.muted
+                wrapMode: Text.WordWrap
+                font.pixelSize: 11
+            }
+            TextField {
+                id: wifiPassword
+                Layout.fillWidth: true
+                echoMode: TextInput.Password
+                color: root.fg
+                placeholderText: "Password"
+                placeholderTextColor: root.muted
+                onAccepted: wifiPasswordDialog.accept()
+                background: Rectangle {
+                    radius: 8
+                    color: root.bg
+                    border.color: wifiPassword.activeFocus ? root.accent : root.surfaceHigh
+                }
+            }
         }
     }
 
@@ -1171,6 +1352,236 @@ PanelWindow {
             RowLayout {
                 visible: root.activeTab === 1
                 Layout.fillWidth: true
+                Layout.fillHeight: true
+                spacing: 12
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: 1
+                    radius: 16
+                    color: root.surface
+                    border.width: 1
+                    border.color: Qt.alpha(root.accent, 0.18)
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: 12
+                        spacing: 8
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text {
+                                text: "WI-FI"
+                                color: root.accent
+                                font.bold: true
+                                font.pixelSize: 13
+                            }
+                            Item { Layout.fillWidth: true }
+                            TqqButton {
+                                text: wifiScan.running ? "Scanning…" : "Scan"
+                                enabled: !root.systemBusy && !wifiScan.running && !systemStatus.running
+                                         && root.systemState.radios.wifi === true && !root.systemState.airplane
+                                onClicked: root.scanWifi(true)
+                            }
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: root.wifiStatus
+                            textFormat: Text.PlainText
+                            color: root.muted
+                            font.pixelSize: 11
+                            wrapMode: Text.Wrap
+                            maximumLineCount: 2
+                            elide: Text.ElideRight
+                        }
+                        ListView {
+                            id: systemWifiList
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            clip: true
+                            spacing: 5
+                            model: root.activeTab === 1 ? root.wifiNetworks : []
+                            ScrollBar.vertical: ScrollBar {}
+                            delegate: TqqButton {
+                                id: networkButton
+                                required property var modelData
+                                width: Math.max(0, systemWifiList.width - 12)
+                                implicitHeight: 48
+                                enabled: !root.systemBusy && !wifiScan.running && !systemStatus.running
+                                         && !root.systemState.airplane && !modelData.connected
+                                onClicked: root.selectWifi(modelData)
+                                contentItem: RowLayout {
+                                    spacing: 8
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 2
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: networkButton.modelData.ssid
+                                            textFormat: Text.PlainText
+                                            color: root.fg
+                                            font.bold: networkButton.modelData.connected
+                                            font.pixelSize: 12
+                                            elide: Text.ElideRight
+                                        }
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: networkButton.modelData.connected ? "Connected" :
+                                                networkButton.modelData.secured ? networkButton.modelData.security : "Open network"
+                                            textFormat: Text.PlainText
+                                            color: networkButton.modelData.connected ? root.accent : root.muted
+                                            font.pixelSize: 10
+                                            elide: Text.ElideRight
+                                        }
+                                    }
+                                    Text {
+                                        text: networkButton.modelData.signal + "%"
+                                        color: root.accent
+                                        font.pixelSize: 11
+                                    }
+                                }
+                            }
+                        }
+                        TqqButton {
+                            text: "Network settings…"
+                            Layout.fillWidth: true
+                            enabled: !root.systemBusy
+                            onClicked: {
+                                root.closePanel();
+                                Quickshell.execDetached(["tqq-wifi"]);
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: 1
+                    radius: 16
+                    color: root.surface
+                    border.width: 1
+                    border.color: Qt.alpha(root.accent, 0.18)
+                    Flickable {
+                        id: systemControlsScroll
+                        anchors.fill: parent
+                        anchors.margins: 12
+                        contentWidth: width
+                        contentHeight: systemControls.implicitHeight
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        ScrollBar.vertical: ScrollBar {}
+                        ColumnLayout {
+                            id: systemControls
+                            width: Math.max(0, systemControlsScroll.width - 8)
+                            spacing: 8
+                            Text { text: "QUICK CONTROLS"; color: root.accent; font.bold: true; font.pixelSize: 13 }
+                            GridLayout {
+                                Layout.fillWidth: true
+                                columns: 2
+                                columnSpacing: 6
+                                rowSpacing: 6
+                                Repeater {
+                                    model: [
+                                        {key: "wifi", label: "Wi-Fi"},
+                                        {key: "bluetooth", label: "Bluetooth"},
+                                        {key: "airplane", label: "Airplane"},
+                                        {key: "devices", label: "Bluetooth devices"}
+                                    ]
+                                    delegate: TqqButton {
+                                        id: radioButton
+                                        required property var modelData
+                                        readonly property bool active: modelData.key === "airplane" ? root.systemState.airplaneComplete :
+                                            modelData.key === "devices" ? false : root.systemState.radios[modelData.key] === true
+                                        readonly property bool available: modelData.key === "airplane" ?
+                                            (root.systemState.airplane || Object.values(root.systemState.radios).some(v => v !== null)) :
+                                            modelData.key === "devices" ? true :
+                                            root.systemState.radios[modelData.key] !== null && !root.systemState.airplane
+                                        Layout.fillWidth: true
+                                        implicitHeight: 44
+                                        text: modelData.label + (modelData.key === "devices" ? "…" :
+                                            modelData.key === "airplane" && root.systemState.airplane && !root.systemState.airplaneComplete ? " · Partial" :
+                                            !available ? " · N/A" : active ? " · On" : " · Off")
+                                        enabled: available && !root.systemBusy && !systemStatus.running && !wifiScan.running
+                                        background: Rectangle {
+                                            radius: 10
+                                            color: radioButton.active ? Qt.alpha(root.accent, 0.26) :
+                                                radioButton.hovered ? Qt.alpha(root.accent, 0.12) : root.surfaceHigh
+                                            border.width: 1
+                                            border.color: radioButton.active ? root.accent : Qt.alpha(root.accent, 0.16)
+                                            Behavior on color { ColorAnimation { duration: 150 } }
+                                        }
+                                        onClicked: {
+                                            if (modelData.key === "devices") {
+                                                root.closePanel();
+                                                Quickshell.execDetached(["blueman-manager"]);
+                                            } else if (modelData.key === "airplane") {
+                                                root.changeSystem(["airplane", root.systemState.airplane ? "off" : "on"]);
+                                            } else {
+                                                root.changeSystem(["radio", modelData.key, active ? "off" : "on"]);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: "Airplane disables managed Wi-Fi, Bluetooth and mobile broadband; wired connections stay on."
+                                color: root.muted
+                                font.pixelSize: 10
+                                wrapMode: Text.WordWrap
+                            }
+                            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Qt.alpha(root.accent, 0.2) }
+                            Text { text: "POWER & BATTERY"; color: root.accent; font.bold: true; font.pixelSize: 12 }
+                            Text {
+                                Layout.fillWidth: true
+                                text: root.systemState.battery.length ? root.systemState.battery.map(b => b.percent + "% · " + b.status).join("  /  ") : "No battery detected · AC power"
+                                color: root.fg
+                                font.pixelSize: 12
+                                wrapMode: Text.WordWrap
+                            }
+                            Repeater {
+                                model: [
+                                    {key: "power-saver", label: "Power saver"},
+                                    {key: "balanced", label: "Balanced"},
+                                    {key: "performance", label: "Performance"}
+                                ]
+                                delegate: TqqButton {
+                                    required property var modelData
+                                    Layout.fillWidth: true
+                                    implicitHeight: 32
+                                    text: (root.systemState.profile === modelData.key ? "✓  " : "") + modelData.label +
+                                        (root.systemState.profiles.indexOf(modelData.key) < 0 ? " · Unavailable" : "")
+                                    enabled: root.systemState.profiles.indexOf(modelData.key) >= 0
+                                             && root.systemState.profile !== modelData.key && !root.systemBusy
+                                             && !systemStatus.running && !wifiScan.running
+                                    onClicked: root.changeSystem(["profile", modelData.key])
+                                }
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                visible: root.systemState.profiles.length === 0
+                                text: root.systemState.profileInstalled ? "Power profile service unavailable." : "Install power-profiles-daemon to enable power profiles."
+                                color: root.muted
+                                font.pixelSize: 10
+                                wrapMode: Text.WordWrap
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                visible: root.controlStatus.length > 0
+                                text: root.controlStatus
+                                textFormat: Text.PlainText
+                                color: root.muted
+                                font.pixelSize: 11
+                                wrapMode: Text.Wrap
+                            }
+                        }
+                    }
+                }
+            }
+
+            RowLayout {
+                visible: root.activeTab === 1
+                Layout.fillWidth: true
                 spacing: 10
                 Rectangle {
                     Layout.fillWidth: true
@@ -1462,7 +1873,7 @@ PanelWindow {
                 }
             }
             Item {
-                visible: root.activeTab === 1 || root.activeTab === 4
+                visible: root.activeTab === 4
                 Layout.fillHeight: true
             }
             RowLayout {

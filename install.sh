@@ -59,7 +59,7 @@ for script in \
 done
 
 # Compile Python helpers in memory so syntax checks do not leave __pycache__ files.
-python3 - "$ROOT/scripts/integrate-niri.py" <<'PYCHECK'
+python3 - "$ROOT/scripts/integrate-niri.py" "$ROOT/scripts/tqq-system" "$ROOT/scripts/tqq-wallpapers" <<'PYCHECK'
 from pathlib import Path
 import sys
 
@@ -259,7 +259,7 @@ progress_run 82 "Building Rust core" bash "$ROOT/scripts/build-core" "$LOCAL_BIN
 # Install only the launchers and helpers used by the current Quickshell setup.
 for script_name in \
     select-wallpaper tqq-refresh-rice tqq-dashboard tqq-launcher tqq-wifi tqq-switcher \
-    tqq-region tqq-lock-screen tqq-avatar tqq-wallpapers tqq-layout tqq-bar-settings tqq-bar-stats configure-fastfetch-autostart \
+    tqq-region tqq-lock-screen tqq-avatar tqq-wallpapers tqq-system tqq-layout tqq-bar-settings tqq-bar-stats configure-fastfetch-autostart \
     check-dependencies install-dependencies install-icon-fonts restore-niri-default; do
     source_file="$ROOT/scripts/$script_name"
     if [[ ! -f "$source_file" ]]; then
