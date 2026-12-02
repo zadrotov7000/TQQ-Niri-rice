@@ -57,6 +57,7 @@ struct HitBox {
     height: f64,
     index: usize,
     selected: bool,
+    angle: f64,
 }
 
 struct Model {
@@ -67,6 +68,8 @@ struct Model {
     animation_started: Instant,
     animation_generation: u64,
     hit_boxes: Vec<HitBox>,
+    reveal: f64,
+    closing: bool,
     load_tx: Sender<usize>,
 }
 
@@ -93,7 +96,7 @@ fn collect_images(directory: &Path, output: &mut Vec<PathBuf>) -> std::io::Resul
 fn decode_image(path: &Path) -> Result<DecodedWallpaper, String> {
     let decoded = image::open(path)
         .map_err(|error| format!("Cannot decode {}: {error}", path.display()))?;
-    let resized = decoded.resize(720, 480, FilterType::Triangle).to_rgba8();
+    let resized = decoded.resize(480, 320, FilterType::Triangle).to_rgba8();
     let (width, height) = resized.dimensions();
     let mut cairo_data = vec![0_u8; (width * height * 4) as usize];
 
@@ -313,17 +316,28 @@ fn draw_card(
     cr.set_source_rgba(0.0, 0.0, 0.0, 0.46 * alpha);
     cr.fill().ok();
 
-    rounded_rectangle(cr, x, y, card_width, card_height, 18.0);
+    // Sticker backing and a contained, aspect-correct preview. Never crop
+    // or stretch the selected wallpaper (portrait images work too).
+    rounded_rectangle(cr, x, y, card_width, card_height, 12.0);
+    source_color(cr, Color(0.10, 0.09, 0.14), 0.97 * alpha);
+    cr.fill().ok();
     if let Some(surface) = wallpaper.surface.as_ref() {
+        let factor = ((card_width - 8.0) / wallpaper.width)
+            .min((card_height - 8.0) / wallpaper.height);
+        let iw = wallpaper.width * factor;
+        let ih = wallpaper.height * factor;
+        cr.save().ok();
+        rounded_rectangle(cr, -iw / 2.0, -ih / 2.0, iw, ih, 5.0);
         cr.clip();
-        cr.scale(card_width / wallpaper.width, card_height / wallpaper.height);
-        cr.set_source_surface(surface, -wallpaper.width / 2.0, -wallpaper.height / 2.0)
-            .ok();
+        cr.scale(factor, factor);
+        cr.set_source_surface(surface, -wallpaper.width / 2.0, -wallpaper.height / 2.0).ok();
         cr.paint_with_alpha(alpha).ok();
-    } else {
-        source_color(cr, Color(0.12, 0.10, 0.16), 0.86 * alpha);
-        cr.fill().ok();
+        cr.restore().ok();
     }
+    rounded_rectangle(cr, x + 1.0, y + 1.0, card_width - 2.0, card_height - 2.0, 12.0);
+    source_color(cr, if alpha > 0.94 { wallpaper.palette[2] } else { TEXT }, alpha * 0.88);
+    cr.set_line_width(if alpha > 0.94 { 2.2 } else { 1.5 });
+    cr.stroke().ok();
     cr.restore().ok();
 }
 
@@ -403,98 +417,94 @@ fn draw_gallery(model: &mut Model, cr: &Context, width: i32, height: i32) {
         }
     }
 
+    // The upper part of an ellipse: cards roll along it rather than
+    // sliding horizontally. The selected card is drawn last.
     let center_x = width * 0.5;
-    let center_y = height * 0.46;
-    let base_width = 590.0_f64.min(width * 0.49);
-    let base_height = 390.0_f64.min(height * 0.52);
-    let spacing = 218.0_f64.min(width * 0.195);
+    let radius_x = (width * 0.36).min(325.0);
+    let radius_y = (height * 0.46).min(154.0);
+    let base_width = (width * 0.255).min(236.0);
+    let base_height = (height * 0.42).min(142.0);
+    let top = base_height * 0.5 + 15.0;
+    let drop = (1.0 - model.reveal) * (height + 30.0);
+    let roll = (1.0 - model.reveal) * -0.65;
     model.hit_boxes.clear();
-
-    for offset in (-3_isize..=3).rev() {
+    cr.save().ok();
+    cr.translate(0.0, drop);
+    let mut cards = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for offset in [0_isize, -1, 1, -2, 2, -3, 3] {
         let virtual_index = nearest + offset;
         let index = virtual_index.rem_euclid(count) as usize;
+        if !seen.insert(index) { continue; }
         let delta = virtual_index as f64 - model.position;
+        if delta.abs() >= 2.75 { continue; }
+        cards.push((delta, index));
+    }
+    cards.sort_by(|a,b| b.0.abs().total_cmp(&a.0.abs()));
+    for (delta, index) in cards {
         let distance = delta.abs();
         let focus = (1.0 - distance).max(0.0);
-        let scale = 0.76 + 0.24 * focus;
+        let theta = (delta * 0.53 + roll).clamp(-1.48, 1.48);
+        let scale = 0.65 + 0.35 * focus;
         let card_width = base_width * scale;
-        let card_height = base_height * (0.82 + 0.18 * focus);
-        let x = center_x + delta * spacing;
-        let angle = (delta * 0.23).clamp(-0.34, 0.34);
-        let alpha = 0.54 + 0.46 * focus;
-        let selected = distance < 0.5;
-
-        draw_card(
-            cr,
-            &model.wallpapers[index],
-            x,
-            center_y,
-            card_width,
-            card_height,
-            angle,
-            alpha,
-        );
-
-        if distance <= 1.15 {
+        let card_height = base_height * scale;
+        let x = center_x + theta.sin() * radius_x;
+        let y = top + (1.0 - theta.cos()) * radius_y;
+        let angle = theta * 0.29;
+        let fade = ((2.75 - distance) / 0.50).clamp(0.0, 1.0);
+        let alpha = (0.76 + 0.24 * focus) * fade;
+        draw_card(cr, &model.wallpapers[index], x, y, card_width, card_height, angle, alpha);
+        if alpha > 0.35 && model.reveal > 0.95 && !model.closing {
             model.hit_boxes.push(HitBox {
                 x: x - card_width / 2.0,
-                y: center_y - card_height / 2.0,
-                width: card_width,
-                height: card_height,
-                index,
-                selected,
+                y: y + drop - card_height / 2.0,
+                width: card_width, height: card_height, index,
+                selected: distance < 0.5, angle,
             });
         }
     }
 
     let wallpaper = &model.wallpapers[selected_index];
-    let (title, subtitle) = wallpaper_labels(&wallpaper.path);
-
-    draw_text(
-        cr,
-        &title,
-        0.0,
-        height * 0.79,
-        19.0,
-        TEXT,
-        true,
-        true,
-        width,
-    );
-    draw_text(
-        cr,
-        &subtitle,
-        0.0,
-        height * 0.79 + 28.0,
-        10.0,
-        MUTED,
-        false,
-        true,
-        width,
-    );
-
-    let swatch_size = 17.0;
-    let gap = 11.0;
-    let total = 5.0 * swatch_size + 4.0 * gap;
-    let start = (width - total) / 2.0;
+    let (title, _) = wallpaper_labels(&wallpaper.path);
+    draw_text(cr, &title, 0.0, height - 60.0, 15.0, TEXT, true, true, width);
+    let swatch_size = 12.0;
+    let gap = 7.0;
+    let start = (width - (5.0 * swatch_size + 4.0 * gap)) / 2.0;
     for (position, color) in wallpaper.palette.iter().enumerate() {
         let x = start + position as f64 * (swatch_size + gap);
-        rounded_rectangle(cr, x, height * 0.87, swatch_size, swatch_size, 5.0);
+        rounded_rectangle(cr, x, height - 46.0, swatch_size, swatch_size, 4.0);
         source_color(cr, *color, 0.96);
         cr.fill().ok();
     }
+    draw_text(cr, "← / →  ·  scroll  ·  enter apply  ·  esc close", 0.0,
+        height - 15.0, 10.0, MUTED, false, true, width);
+    cr.restore().ok();
+}
 
-    draw_text(
-        cr,
-        "← / →  browse     scroll  browse     enter  apply     esc  close",
-        0.0,
-        height - 30.0,
-        10.0,
-        MUTED,
-        false,
-        true,
-        width,
-    );
+fn animate_visibility(model: &Rc<RefCell<Model>>, area: &DrawingArea, window: &ApplicationWindow, closing: bool) {
+    let from = {
+        let mut state = model.borrow_mut();
+        if state.closing { return; }
+        state.closing = closing;
+        state.reveal
+    };
+    let model = Rc::clone(model);
+    let window = window.clone();
+    let started = Instant::now();
+    area.add_tick_callback(move |widget, _| {
+        let mut state = model.borrow_mut();
+        if !closing && state.closing { return glib::ControlFlow::Break; }
+        let t = (started.elapsed().as_secs_f64() / 0.30).clamp(0.0, 1.0);
+        let eased = if closing { t * t } else { 1.0 - (1.0 - t).powi(3) };
+        let target = if closing { 0.0 } else { 1.0 };
+        state.reveal = from + (target - from) * eased;
+        widget.queue_draw();
+        if t >= 1.0 {
+            drop(state);
+            if closing { window.close(); }
+            glib::ControlFlow::Break
+        } else { glib::ControlFlow::Continue }
+    });
 }
 
 fn animate_to(model: &Rc<RefCell<Model>>, area: &DrawingArea, destination: f64) {
@@ -588,12 +598,14 @@ fn build_window(
         animation_started: Instant::now(),
         animation_generation: 0,
         hit_boxes: Vec::new(),
+        reveal: 0.0,
+        closing: false,
         load_tx,
     }));
 
     let area = DrawingArea::new();
-    area.set_content_width(1120);
-    area.set_content_height(720);
+    area.set_content_width(900);
+    area.set_content_height(340);
     area.set_hexpand(true);
     area.set_vexpand(true);
     area.set_focusable(true);
@@ -607,8 +619,8 @@ fn build_window(
     let window = ApplicationWindow::builder()
         .application(app)
         .title(WINDOW_TITLE)
-        .default_width(1120)
-        .default_height(720)
+        .default_width(900)
+        .default_height(340)
         .decorated(false)
         .build();
 
@@ -618,10 +630,8 @@ fn build_window(
     window.init_layer_shell();
     window.set_namespace("tqq-wallpaper-gallery");
     window.set_layer(Layer::Overlay);
-    window.set_anchor(Edge::Top, true);
+    // Bottom-only anchor centers the compact overlay horizontally.
     window.set_anchor(Edge::Bottom, true);
-    window.set_anchor(Edge::Left, true);
-    window.set_anchor(Edge::Right, true);
     window.set_exclusive_zone(-1);
     window.set_keyboard_mode(KeyboardMode::Exclusive);
 
@@ -634,6 +644,7 @@ fn build_window(
     let key_selected = Rc::clone(&selected);
     let key_window = window.clone();
     key.connect_key_pressed(move |_controller, keyval, _keycode, _modifier| {
+        if key_model.borrow().closing { return glib::Propagation::Stop; }
         let handled = match keyval {
             gdk::Key::Left | gdk::Key::h => {
                 let destination = key_model.borrow().target - 1.0;
@@ -654,11 +665,12 @@ fn build_window(
                 let index = (state.position.round() as isize)
                     .rem_euclid(state.wallpapers.len() as isize) as usize;
                 *key_selected.borrow_mut() = Some(state.wallpapers[index].path.clone());
-                key_window.close();
+                drop(state);
+                animate_visibility(&key_model, &key_area, &key_window, true);
                 true
             }
             gdk::Key::Escape => {
-                key_window.close();
+                animate_visibility(&key_model, &key_area, &key_window, true);
                 true
             }
             _ => false,
@@ -678,6 +690,7 @@ fn build_window(
     let scroll_model = Rc::clone(&model);
     let scroll_area = area.clone();
     scroll.connect_scroll(move |_controller, _dx, dy| {
+        if scroll_model.borrow().closing || dy == 0.0 { return glib::Propagation::Stop; }
         let destination = if dy < 0.0 {
             scroll_model.borrow().target - 1.0
         } else {
@@ -698,10 +711,11 @@ fn build_window(
         let hit = {
             let state = click_model.borrow();
             state.hit_boxes.iter().rev().find(|hit| {
-                x >= hit.x
-                    && x <= hit.x + hit.width
-                    && y >= hit.y
-                    && y <= hit.y + hit.height
+                let dx = x - (hit.x + hit.width / 2.0);
+                let dy = y - (hit.y + hit.height / 2.0);
+                let local_x = dx * hit.angle.cos() + dy * hit.angle.sin();
+                let local_y = -dx * hit.angle.sin() + dy * hit.angle.cos();
+                local_x.abs() <= hit.width / 2.0 && local_y.abs() <= hit.height / 2.0
             }).copied()
         };
 
@@ -709,7 +723,8 @@ fn build_window(
             if hit.selected {
                 let state = click_model.borrow();
                 *click_selected.borrow_mut() = Some(state.wallpapers[hit.index].path.clone());
-                click_window.close();
+                drop(state);
+                animate_visibility(&click_model, &click_area, &click_window, true);
             } else {
                 let target = {
                     let state = click_model.borrow();
@@ -740,8 +755,16 @@ fn build_window(
         );
     }
 
+    let signal_model = Rc::clone(&model);
+    let signal_area = area.clone();
+    let signal_window = window.clone();
+    glib::unix_signal_add_local(libc::SIGTERM, move || {
+        animate_visibility(&signal_model, &signal_area, &signal_window, true);
+        glib::ControlFlow::Continue
+    });
     window.present();
     area.grab_focus();
+    animate_visibility(&model, &area, &window, false);
 }
 
 fn main() {

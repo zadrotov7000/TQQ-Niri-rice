@@ -11,6 +11,7 @@ name = "tqq-wallpaper-gallery"
 path = "src/main.rs"
 
 [dependencies]
+libc = "0.2"
 gtk = { package = "gtk4", version = "0.9" }
 gtk4-layer-shell = "0.4"
 cairo-rs = "0.20"

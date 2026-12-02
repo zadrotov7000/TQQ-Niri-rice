@@ -189,6 +189,7 @@ fi
 gallery_closing=0
 gallery_pid=0
 close_gallery() {
+    (( gallery_closing == 0 )) || return 0
     gallery_closing=1
     if (( gallery_pid > 0 )); then
         kill -TERM "$gallery_pid" 2>/dev/null || true
@@ -203,6 +204,11 @@ if (( gallery_closing )); then
     kill -TERM "$gallery_pid" 2>/dev/null || true
 fi
 wait "$gallery_pid" || true
+# A trapped USR1 interrupts Bash wait before the GTK exit animation finishes.
+# Retain the toggle lock until the actual picker process exits.
+while kill -0 "$gallery_pid" 2>/dev/null; do
+    wait "$gallery_pid" || true
+done
 trap - USR1
 selected="$(cat "$selection_file")"
 rm -f -- "$selection_file" "$gallery_pid_file"

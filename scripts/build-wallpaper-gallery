@@ -24,5 +24,9 @@ CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-1}" \
 CARGO_TARGET_DIR="$TARGET_DIR" \
 cargo build --release --manifest-path "$ROOT/wallpaper-gallery/Cargo.toml"
 
-install -D -m 0755 "$TARGET_DIR/release/tqq-wallpaper-gallery" "$DESTINATION"
+mkdir -p "$(dirname "$DESTINATION")"
+tmp="$(mktemp "$(dirname "$DESTINATION")/.tqq-gallery.XXXXXX")"
+trap 'rm -f -- "$tmp"' EXIT
+install -m 0755 "$TARGET_DIR/release/tqq-wallpaper-gallery" "$tmp"
+mv -fT -- "$tmp" "$DESTINATION"
 echo "Installed native gallery: $DESTINATION"

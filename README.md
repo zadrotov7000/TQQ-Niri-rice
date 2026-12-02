@@ -319,3 +319,7 @@ To upgrade an existing installation, use `git pull --ff-only` and
 `bash scripts/update-bar` in Niri. Cargo builds one job at a time; the binary
 is built and smoke-tested before installed files are changed. This does not
 rebuild the wallpaper gallery. Existing module selections and avatars remain.
+
+### Compact radial wallpaper gallery
+
+Super+B opens the bottom-centered Rust/GTK gallery with an animated rolling arc. Scroll or use the arrow keys to browse; the selected preview is larger and keeps its original aspect ratio. Enter or click the selected card to apply, Esc or Super+B to roll it back down. Update just the gallery with `git pull --ff-only` followed by `bash scripts/update-wallpaper-gallery` (no bar or core rebuild). The previous gallery binary and launcher are backed up.
