@@ -74,6 +74,33 @@ print(backup)
 PY
 )"
 tqq-bar-settings init
+# Import the existing third Matugen color immediately, without regenerating
+# wallpapers or restarting unrelated desktop components.
+python3 - <<'PYPALETTE'
+import json, os, re, tempfile
+from pathlib import Path
+import shutil
+config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+path = config / "tqq-niri-rice/colors.json"
+try:
+    if path.is_symlink() or any(p.is_symlink() for p in path.parents):
+        raise ValueError("symlink-managed palette")
+    palette = json.loads(path.read_text())
+    match = re.search(r"@define-color\s+tertiary\s+(#[0-9a-fA-F]{6})\s*;", (config / "waybar/colors.css").read_text())
+    if isinstance(palette, dict) and "tertiary" not in palette and match:
+        palette["tertiary"] = match.group(1)
+        with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as tmp:
+            json.dump(palette, tmp, indent=2)
+            tmp.write("\n")
+            candidate = Path(tmp.name)
+        try:
+            shutil.copymode(path, candidate)
+            candidate.replace(path)
+        finally:
+            candidate.unlink(missing_ok=True)
+except (OSError, ValueError, TypeError):
+    pass
+PYPALETTE
 # Restart only the old TQQ bar instance when installing new code.
 quickshell --config tqq-bar kill >/dev/null 2>&1 || true
 nohup quickshell --no-duplicate --config tqq-bar >>"$state/bar.log" 2>&1 </dev/null 9>&- &
