@@ -144,15 +144,14 @@ PanelWindow {
         border.width: 2
         border.color: root.edge
         Behavior on color { ColorAnimation { duration: 120 } }
-        RowLayout { id: body; anchors.centerIn: parent; spacing: 5 }
         MouseArea {
             id: hit
             anchors.fill: parent
             hoverEnabled: true
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             onClicked: function(mouse) { island.clicked(mouse.button); }
-            z: -1
         }
+        RowLayout { id: body; anchors.centerIn: parent; spacing: 5 }
         ToolTip.visible: hit.containsMouse && hint.length > 0
         ToolTip.text: hint
         ToolTip.delay: 450
@@ -172,7 +171,7 @@ PanelWindow {
         property real smoothValue: value
         Behavior on smoothValue { NumberAnimation { duration: 350; easing.type: Easing.OutCubic } }
         onSmoothValueChanged: arc.requestPaint()
-        Connections { target: root; function onEdgeChanged() { arc.requestPaint(); } }
+        Connections { target: root; function onPrimaryChanged() { arc.requestPaint(); } function onForegroundChanged() { arc.requestPaint(); } }
         Canvas {
             id: arc
             anchors.fill: parent
@@ -186,7 +185,7 @@ PanelWindow {
                 ctx.beginPath(); ctx.arc(width/2,height/2,width/2-2,0,Math.PI*2); ctx.stroke();
                 const fraction = Math.max(0, Math.min(1, gauge.smoothValue / 100));
                 if (fraction > 0) {
-                    ctx.strokeStyle = root.edge;
+                    ctx.strokeStyle = root.primary;
                     ctx.beginPath(); ctx.arc(width/2,height/2,width/2-2,-Math.PI/2,-Math.PI/2 + Math.PI*2*fraction); ctx.stroke();
                 }
             }
@@ -212,14 +211,14 @@ PanelWindow {
         Island {
             visible: root.workspaces.length > 0
             content: Repeater {
-                model: root.workspaces
+                model: root.workspaces.filter(w => !root.screen || !w.output || w.output === root.screen.name)
                 delegate: Rectangle {
                     required property var modelData
                     implicitWidth: 22; implicitHeight: 22
                     radius: 11
                     color: modelData.is_focused ? Qt.alpha(root.primary, 0.30) : "transparent"
                     BarText { anchors.centerIn: parent; text: modelData.is_active ? "●" : "○"; opacity: modelData.is_active ? 1 : 0.6 }
-                    MouseArea { anchors.fill: parent; onClicked: root.run(["niri","msg","action","focus-workspace","--id",String(modelData.id)]) }
+                    MouseArea { anchors.fill: parent; onClicked: root.run(["niri","msg","action","focus-workspace",String(modelData.idx)]) }
                 }
             }
         }
@@ -239,7 +238,7 @@ PanelWindow {
             delegate: Loader {
                 required property string modelData
                 active: modelData !== "battery" || root.stats.battery >= 0
-                visible: active && item !== null && item.visible
+                visible: active && item !== null && (modelData !== "tray" || SystemTray.items.values.length > 0)
                 sourceComponent: {
                     switch (modelData) {
                     case "custom/notification": return notifications;
@@ -316,7 +315,7 @@ PanelWindow {
                     acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
                     onClicked: function(mouse) {
                         if ((mouse.button === Qt.RightButton || entry.modelData.onlyMenu) && entry.modelData.hasMenu) {
-                            const pos = entry.mapToItem(root.contentItem, 0, entry.height);
+                            const pos = entry.mapToItem(null, 0, entry.height);
                             entry.modelData.display(root, Math.round(pos.x), Math.round(pos.y));
                         } else if (mouse.button === Qt.MiddleButton) entry.modelData.secondaryActivate();
                         else entry.modelData.activate();
