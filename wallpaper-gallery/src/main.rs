@@ -361,12 +361,40 @@ fn draw_platform(cr: &Context, model: &Model, width: f64, height: f64) {
         0.07 + tint.1 * 0.24,
         0.09 + tint.2 * 0.24,
     );
-    rounded_rectangle(cr, 12.0, 4.0, width - 24.0, height - 8.0, 24.0);
-    source_color(cr, surface, 0.94);
-    cr.fill_preserve().ok();
-    cr.set_line_width(1.0);
-    source_color(cr, tint, 0.44);
+    // Follow the same elliptical trajectory as the wallpaper cards.
+    // A thick, rounded arc leaves the inside and corners transparent.
+    let center_x = width * 0.5;
+    let radius_x = (width * 0.36).min(325.0);
+    let radius_y = (height * 0.46).min(154.0);
+    let base_height = (height * 0.42).min(142.0);
+    let top = base_height * 0.5 + 15.0;
+    let thickness = (base_height + 12.0).min(width * 0.20);
+    cr.save().ok();
+    cr.new_path();
+    for step in 0..=48 {
+        let theta = -1.48_f64 + 2.96 * f64::from(step) / 48.0;
+        let x = center_x + theta.sin() * radius_x;
+        let y = top + (1.0 - theta.cos()) * radius_y;
+        if step == 0 {
+            cr.move_to(x, y);
+        } else {
+            cr.line_to(x, y);
+        }
+    }
+    cr.set_line_cap(cairo::LineCap::Round);
+    cr.set_line_join(cairo::LineJoin::Round);
+    cr.set_line_width(thickness);
+    source_color(cr, surface, 0.92);
     cr.stroke().ok();
+
+    // A separate small pill keeps the swatches and keyboard hints readable
+    // without filling the open center of the carousel.
+    let pill_width = width.min(340.0) - 16.0;
+    rounded_rectangle(cr, (width - pill_width) * 0.5, height - 59.0,
+                      pill_width, 55.0, 26.0);
+    source_color(cr, surface, 0.92);
+    cr.fill().ok();
+    cr.restore().ok();
 }
 
 fn draw_gallery(model: &mut Model, cr: &Context, width: i32, height: i32) {
