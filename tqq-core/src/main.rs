@@ -3,7 +3,7 @@ use std::{
     collections::HashMap,
     env, fs,
     io::{self, BufRead, BufReader, Write},
-    os::unix::{fs::{OpenOptionsExt, PermissionsExt}, net::UnixStream},
+    os::unix::{fs::OpenOptionsExt, net::UnixStream},
     path::{Path, PathBuf},
     process::{Command, Stdio},
     thread,
@@ -173,7 +173,9 @@ fn explicit_country(node: roxmltree::Node<'_,'_>) -> String {
         .map(|n| child_text(n,"iso3166Id").to_ascii_uppercase()).unwrap_or_default()
 }
 fn catalog_xml(text: &str, found: &mut Catalog) {
-    let Ok(doc) = roxmltree::Document::parse(text) else { return; };
+    // Standard XKB rules XML declares xkb.dtd; roxmltree does not fetch external resources.
+    let options = roxmltree::ParsingOptions { allow_dtd: true, ..Default::default() };
+    let Ok(doc) = roxmltree::Document::parse_with_options(text, options) else { return; };
     for layout in doc.descendants().filter(|n| n.has_tag_name("layout")) {
         let Some(item) = layout.children().find(|n| n.has_tag_name("configItem")) else { continue; };
         let code = child_text(item,"name");
@@ -430,7 +432,7 @@ mod tests {
     #[test] fn flags_and_unknowns() { assert_eq!(flag("UA"),"🇺🇦"); assert_eq!(flag("US"),"🇺🇸"); assert_eq!(flag(""),"⌨"); }
     #[test] fn catalog_and_switches() {
         let mut entries=Catalog::new();
-        catalog_xml(r#"<xkbConfigRegistry><layoutList><layout><configItem><name>dk</name><description>Danish</description></configItem></layout></layoutList></xkbConfigRegistry>"#,&mut entries);
+        catalog_xml(r#"<!DOCTYPE xkbConfigRegistry SYSTEM "xkb.dtd"><xkbConfigRegistry><layoutList><layout><configItem><name>dk</name><description>Danish</description></configItem></layout></layoutList></xkbConfigRegistry>"#,&mut entries);
         let input=concat!("{\"KeyboardLayoutsChanged\":{\"keyboard_layouts\":{\"names\":[\"Danish\",\"Russian\"],\"current_idx\":0}}}\n",
             "{\"KeyboardLayoutSwitched\":{\"idx\":1}}\n","{\"KeyboardLayoutSwitched\":{\"idx\":1}}\n");
         let mut events=vec![];
