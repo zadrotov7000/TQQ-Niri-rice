@@ -135,3 +135,22 @@ tooltip {
 tooltip label {
     color: #eef2ff;
 }
+
+/* BEGIN TQQ LANGUAGE */
+#language {
+    background: rgba(15, 17, 30, 0.91);
+    color: #eef2ff;
+    border: 2px solid @primary;
+    border-radius: 17px;
+    margin: 4px 2px;
+    padding: 0 11px;
+    animation-name: tqq-island-border;
+    animation-duration: 16s;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+}
+#language:hover {
+    background: rgba(35, 38, 62, 0.97);
+    color: #ffffff;
+}
+/* END TQQ LANGUAGE */

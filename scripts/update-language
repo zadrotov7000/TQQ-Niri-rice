@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd -- "$(dirname -- "$0")/.." && pwd)"
+export TQQ_ROOT="$ROOT"
+export PATH="$HOME/.local/bin:$PATH"
+
+if [[ -z "${NIRI_SOCKET:-}" ]]; then
+    echo "Run this updater from your Niri session, not Budgie." >&2
+    exit 1
+fi
+command -v quickshell >/dev/null
+command -v niri >/dev/null
+command -v python3 >/dev/null
+
+python3 - <<'PY'
+import datetime
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+
+root = Path(os.environ["TQQ_ROOT"])
+home = Path.home()
+config = Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config")
+state = Path(os.environ.get("XDG_STATE_HOME") or home / ".local/state")
+backup = state / "tqq-niri-rice/backups" / ("language-" + datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f"))
+bar = config / "waybar"
+bar_config = bar / "config"
+if not bar_config.exists():
+    bar_config = bar / "config.jsonc"
+style = bar / "style.css"
+niri = config / "niri/config.kdl"
+qml = config / "quickshell/tqq-language/shell.qml"
+for path in (bar_config, style, niri, qml):
+    if path.is_symlink() or any(parent.is_symlink() for parent in path.parents if parent != home):
+        raise SystemExit(f"Symlink-managed config is not modified: {path}")
+for path in (bar_config, style, niri):
+    if not path.is_file():
+        raise SystemExit(f"Existing TQQ config not found: {path}")
+
+# Refuse to overwrite non-JSON custom files rather than discard user comments.
+try:
+    settings = json.loads(bar_config.read_text())
+except ValueError:
+    raise SystemExit("Waybar config is not plain JSON; no files changed.")
+if not isinstance(settings, dict) or not isinstance(settings.get("modules-right"), list):
+    raise SystemExit("Expected a single TQQ Waybar configuration; no files changed.")
+source = json.loads((root / "config/waybar/config").read_text())
+module = "niri/language"
+if not any(module in settings.get(key, []) for key in ("modules-left", "modules-center", "modules-right")):
+    modules = settings["modules-right"]
+    modules.insert(modules.index("network") if "network" in modules else len(modules), module)
+settings.setdefault(module, source[module])
+
+css = style.read_text()
+start = "/* BEGIN TQQ LANGUAGE */"
+end = "/* END TQQ LANGUAGE */"
+template = (root / "config/waybar/style.css").read_text()
+block = template[template.index(start):template.index(end)+len(end)]
+if start in css and end in css:
+    css = css[:css.index(start)] + block + css[css.index(end)+len(end):]
+elif start not in css and end not in css:
+    css = css.rstrip() + "\n\n" + block + "\n"
+else:
+    raise SystemExit("Incomplete language CSS block; no files changed.")
+
+startup = 'spawn-at-startup "quickshell" "--no-duplicate" "--config" "tqq-language"'
+old_niri = niri.read_text()
+new_niri = old_niri
+if startup not in [line.strip() for line in old_niri.splitlines()]:
+    new_niri = old_niri.rstrip() + "\n\n" + startup + "\n"
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".kdl", dir=niri.parent, delete=False) as temp:
+        temp.write(new_niri)
+        candidate = Path(temp.name)
+    try:
+        subprocess.run(["niri", "validate", "--config", str(candidate)], check=True)
+    finally:
+        candidate.unlink(missing_ok=True)
+
+updates = {
+    bar_config: json.dumps(settings, indent=2, ensure_ascii=False) + "\n",
+    style: css,
+    qml: (root / "quickshell/tqq-language/shell.qml").read_text(),
+    niri: new_niri,
+}
+changed = {p: text for p, text in updates.items() if not p.exists() or p.read_text() != text}
+for path in changed:
+    if path.exists():
+        target = backup / path.relative_to(config)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, target)
+for path, text in changed.items():
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as temp:
+        temp.write(text)
+        candidate = Path(temp.name)
+    try:
+        if path.exists():
+            shutil.copymode(path, candidate)
+        else:
+            candidate.chmod(0o644)
+        candidate.replace(path)
+    finally:
+        candidate.unlink(missing_ok=True)
+print(f"Language indicator updated. Backups: {backup}" if changed else "Language indicator already up to date.")
+PY
+
+state="${XDG_STATE_HOME:-$HOME/.local/state}/tqq-niri-rice"
+mkdir -p "$state"
+nohup quickshell --no-duplicate --config tqq-language >>"$state/language-osd.log" 2>&1 </dev/null &
+pkill -SIGUSR2 -u "$(id -u)" -x waybar >/dev/null 2>&1 || true
+echo "Switch keyboard layouts to test the OSD. Log: $state/language-osd.log"

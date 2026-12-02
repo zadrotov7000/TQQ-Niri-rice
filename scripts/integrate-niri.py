@@ -375,6 +375,10 @@ def main() -> int:
             text,
         ):
             startup_entries.append(f"spawn-at-startup {json.dumps(app)}")
+    # The language OSD listens to Niri IPC without polling or grabbing focus.
+    language_start = 'spawn-at-startup "quickshell" "--no-duplicate" "--config" "tqq-language"'
+    if language_start not in text.splitlines():
+        startup_entries.append(language_start)
     restore_cmd = json.dumps(str(local_bin / "select-wallpaper"), ensure_ascii=False)
     if not re.search(r"(?m)^\s*spawn-at-startup\s+\"[^\"]*select-wallpaper\"[^\n]*--restore", text):
         startup_entries.append(f"spawn-at-startup {restore_cmd} \"--restore\"")

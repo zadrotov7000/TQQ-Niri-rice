@@ -41,6 +41,7 @@ for script in \
     "$ROOT/scripts/tqq-switcher" \
     "$ROOT/scripts/tqq-lock-screen" \
     "$ROOT/scripts/update-lockscreen" \
+    "$ROOT/scripts/update-language" \
     "$ROOT/scripts/setup-fastfetch" \
     "$ROOT/scripts/configure-fastfetch-autostart"; do
     if ! bash -n "$script"; then

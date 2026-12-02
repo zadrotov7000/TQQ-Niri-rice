@@ -16,6 +16,7 @@
   "modules-right": [
     "disk",
     "custom/notification",
+    "niri/language",
     "network",
     "pulseaudio",
     "tray"
@@ -82,5 +83,13 @@
     "on-click": "dunstctl history-pop",
     "on-click-right": "dunstctl set-paused toggle"
   },
-  "reload_style_on_change": true
+  "reload_style_on_change": true,
+  "niri/language": {
+    "format": "{shortDescription}",
+    "format-en": "EN",
+    "format-us": "EN",
+    "format-ru": "RU",
+    "on-click": "niri msg action switch-layout next",
+    "tooltip": true
+  }
 }

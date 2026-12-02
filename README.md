@@ -265,3 +265,22 @@ pkill -u "$(id -u)" -x nm-applet || true
 ```
 
 The focused updater removes standalone legacy nm-applet startup entries, validates the candidate Niri configuration, and keeps a timestamped backup next to the original. It does not rebuild keybindings, uninstall packages, change NetworkManager, or modify other desktop environments' autostart settings. Bluetooth and the TQQ Wi-Fi panel remain available. Run the final command only in the Niri session; it stops the currently running applet for your user.
+
+### Keyboard layout indicator and OSD
+
+Waybar shows EN/RU (or the current layout's short description) beside the network
+indicator. Click the language pill to switch layouts. The Quickshell OSD displays
+the new layout near the bottom center for about one second, without taking
+keyboard or mouse focus. It listens to Niri's event stream, so your existing
+Alt+Shift or other XKB shortcut stays unchanged.
+
+Update only the language feature on an existing TQQ install from your Niri session:
+
+```bash
+git pull --ff-only
+bash scripts/update-language
+```
+
+The updater preserves existing JSON Waybar settings and CSS, backs up affected
+files, and validates the Niri startup change. No Rust rebuild or full reinstall
+is required. The OSD runs as one idle Quickshell instance and does not poll.
