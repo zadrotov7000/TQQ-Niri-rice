@@ -6,14 +6,68 @@ A lightweight, customizable Wayland desktop for Niri, inspired by *The Quintesse
 
 ## Screenshots
 
-<!-- Add real desktop screenshots here. Suggested paths:
-screenshots/desktop.png
-screenshots/control-center.png
-screenshots/wallpaper-gallery.png
-screenshots/launcher.png
-screenshots/lockscreen.png
-screenshots/window-switcher.png
--->
+### Desktop
+
+![TQQ desktop with the Itsuki wallpaper and native Quickshell bar](screenshots/desktop.webp)
+
+### Native bar & Matugen
+
+![Quickshell bar with a wallpaper-derived Matugen palette](screenshots/bar-matugen.webp)
+
+The island-style bar automatically adapts its colors to the active wallpaper through Matugen. Choose which system modules to display in the Control Center.
+
+<table>
+  <tr>
+    <td align="center" width="50%"><b>Brightness slider</b></td>
+    <td align="center" width="50%"><b>Volume slider</b></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="screenshots/brightness.webp" alt="Brightness popup"></td>
+    <td align="center"><img src="screenshots/volume.webp" alt="Volume popup"></td>
+  </tr>
+</table>
+
+### Wallpaper gallery
+
+![Radial wallpaper gallery](screenshots/wallpaper-gallery.webp)
+
+A compact, animated Rust/GTK4 wallpaper selector. Changing the wallpaper also refreshes the Matugen palette.
+
+### Terminal blur & Fastfetch
+
+<table>
+  <tr>
+    <td align="center" width="50%"><b>Itsuki palette</b></td>
+    <td align="center" width="50%"><b>Miku palette</b></td>
+  </tr>
+  <tr>
+    <td><img src="screenshots/terminal-itsuki.webp" alt="Kitty and Fastfetch with warm Matugen colors" width="100%"></td>
+    <td><img src="screenshots/terminal-miku.webp" alt="Kitty and Fastfetch with cool Matugen colors" width="100%"></td>
+  </tr>
+</table>
+
+The terminal background, window borders and boxed Fastfetch layout share wallpaper-derived colors. Native Niri Xray blur softens the wallpaper behind the terminal while keeping text sharp. Both screenshots show Kitty; matching Ghostty themes are also available.
+
+### Control Center
+
+![Quickshell Control Center](screenshots/control-center.webp)
+
+Calendar, clock, weather, media playback, system information, brightness, volume and power controls in one panel.
+
+### Application launcher & bar customization
+
+<table>
+  <tr>
+    <td align="center" width="66%"><b>Application launcher</b></td>
+    <td align="center" width="34%"><b>Bar module settings</b></td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="screenshots/launcher.webp" alt="Application search and icons" width="100%"></td>
+    <td valign="top"><img src="screenshots/bar-settings.webp" alt="Selectable bar modules" width="100%"></td>
+  </tr>
+</table>
+
+Search installed applications using the launcher, and customize the bar's right-side modules without editing QML manually.
 
 ## Features
 
@@ -22,7 +76,7 @@ screenshots/window-switcher.png
 - **Control Center** — calendar, weather, media, system information, network and power controls, avatar and bar settings.
 - **Application launcher** — animated search panel with real application icons.
 - **Radial wallpaper gallery** — compact Rust/GTK4 gallery that rolls up from the bottom of the screen, with a larger selected preview and aspect-ratio-aware images.
-- **Dynamic colors** — Matugen generates matching palettes when a wallpaper changes; awww/swww provides animated wallpaper transitions when available.
+- **Dynamic colors** — Matugen updates the bar, panels, terminal themes, Fastfetch and optional window borders when a wallpaper changes; awww/swww provides animated wallpaper transitions when available.
 - **Radial Alt+Tab** — browse application icons in a ring and release Alt to switch windows.
 - **Lock screen** — Quickshell session lock with PAM authentication, blurred wallpaper, profile avatar, weather and calendar.
 - **Wi-Fi panel** — NetworkManager-powered network selection.
@@ -96,6 +150,7 @@ For detailed migration commands, dependency troubleshooting and older configurat
 | `scripts/` | Installation, updates and integration helpers |
 | `wallpapers/` | Wallpaper collection |
 | `docs/` | Setup and migration documentation |
+| `screenshots/` | Desktop and feature previews |
 
 ## Contributing
 
