@@ -327,3 +327,9 @@ Super+B opens the bottom-centered Rust/GTK gallery with an animated rolling arc.
 ### Bar volume and brightness sliders
 
 Hover tooltips are disabled on TQQ Bar. Left-click the volume or brightness island to open a compact animated Matugen-colored slider directly below it; click the same island again to close, or leave the popup idle. Right-click volume to mute. The brightness module is enabled once on upgrade and can be disabled in Control Center; it is hidden if no Linux backlight device exists. The bar uses kernel backlight counters and brightnessctl, with a minimum slider value of 1% and throttled writes. Existing module selections are preserved. Update with `bash scripts/update-bar` after pulling the repository.
+
+### Native terminal background blur
+
+Niri 26.04 or newer (or a compatible build) supports native background effects. TQQ enables efficient Xray blur for Kitty and Ghostty with 78% terminal background opacity, keeping text opaque and existing Matugen colors. Xray blurs the wallpaper, not other application windows; no additional background process is needed. The global Niri blur settings are left unchanged. If you have globally disabled blur, enable it in your Niri config.
+
+For an existing installation, run `git pull --ff-only` and `bash scripts/apply-terminal-blur`. The complete candidate Niri configuration is validated before any live files change, and modified files are backed up. Open a new terminal window to see the effect; existing terminal sessions are not killed. Personal terminal settings that override the TQQ theme later in their config may need to be adjusted.

@@ -32,6 +32,7 @@ for script in \
     "$ROOT/scripts/tqq-terminal" \
     "$ROOT/scripts/restore-niri-default" \
     "$ROOT/scripts/apply-windowfx" \
+    "$ROOT/scripts/apply-terminal-blur" \
     "$ROOT/scripts/build-wallpaper-gallery" \
     "$ROOT/scripts/build-core" \
     "$ROOT/scripts/tqq-avatar" \
@@ -334,6 +335,11 @@ progress_mark 91 "Validating Niri config"
 # This is optional so a visual enhancement cannot break the basic rice install.
 if ! bash "$ROOT/scripts/apply-windowfx"; then
     echo "Warning: TQQ WindowFX could not be enabled; your working Niri config was preserved." >&2
+fi
+
+# Native terminal blur is optional and validated before changing live files.
+if ! bash "$ROOT/scripts/apply-terminal-blur"; then
+    echo "Warning: native terminal blur could not be enabled." >&2
 fi
 
 # Seed the first wallpaper only if the user has not selected one before.
