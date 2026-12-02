@@ -326,6 +326,49 @@ fn draw_card(
     cr.restore().ok();
 }
 
+// Reuse the thumbnail palette already decoded by the image worker.
+fn platform_tint(wallpaper: &Wallpaper) -> Color {
+    let (mut r, mut g, mut b, mut total) = (0.0, 0.0, 0.0, 0.0);
+    for Color(red, green, blue) in wallpaper.palette {
+        let chroma = red.max(green).max(blue) - red.min(green).min(blue);
+        let weight = 0.2 + chroma * 3.0;
+        r += red * weight;
+        g += green * weight;
+        b += blue * weight;
+        total += weight;
+    }
+    Color(r / total, g / total, b / total)
+}
+
+fn draw_platform(cr: &Context, model: &Model, width: f64, height: f64) {
+    if width <= 32.0 || height <= 16.0 {
+        return;
+    }
+    let count = model.wallpapers.len() as isize;
+    let left = model.position.floor();
+    let fraction = model.position - left;
+    let a = platform_tint(&model.wallpapers[(left as isize).rem_euclid(count) as usize]);
+    let b = platform_tint(&model.wallpapers[(left as isize + 1).rem_euclid(count) as usize]);
+    let tint = Color(
+        a.0 + (b.0 - a.0) * fraction,
+        a.1 + (b.1 - a.1) * fraction,
+        a.2 + (b.2 - a.2) * fraction,
+    );
+    // A restrained dark tint keeps the cards and light hints legible even
+    // over a bright desktop. The color follows the carousel's animation.
+    let surface = Color(
+        0.07 + tint.0 * 0.24,
+        0.07 + tint.1 * 0.24,
+        0.09 + tint.2 * 0.24,
+    );
+    rounded_rectangle(cr, 12.0, 4.0, width - 24.0, height - 8.0, 24.0);
+    source_color(cr, surface, 0.94);
+    cr.fill_preserve().ok();
+    cr.set_line_width(1.0);
+    source_color(cr, tint, 0.44);
+    cr.stroke().ok();
+}
+
 fn draw_gallery(model: &mut Model, cr: &Context, width: i32, height: i32) {
     let width = width as f64;
     let height = height as f64;
@@ -333,7 +376,7 @@ fn draw_gallery(model: &mut Model, cr: &Context, width: i32, height: i32) {
         return;
     }
 
-    // Do not paint a panel or a solid window background.
+    // Clear the layer so only the rounded platform and carousel are visible.
     cr.save().ok();
     cr.set_operator(Operator::Clear);
     cr.paint().ok();
@@ -380,6 +423,7 @@ fn draw_gallery(model: &mut Model, cr: &Context, width: i32, height: i32) {
     model.hit_boxes.clear();
     cr.save().ok();
     cr.translate(0.0, drop);
+    draw_platform(cr, model, width, height);
     let mut cards = Vec::new();
     let mut seen = std::collections::HashSet::new();
     for offset in [0_isize, -1, 1, -2, 2, -3, 3] {
