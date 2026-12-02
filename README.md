@@ -292,3 +292,16 @@ Center and event-stream helpers. Subsequent runs preserve the user's module
 selection. No full reinstall or Rust rebuild is needed. Close and reopen
 Control Center after updating. On Debian, install `fonts-noto-color-emoji` if
 flags are not rendered correctly.
+
+### Native Quickshell bar
+
+The default Niri bar is now TQQ Bar, implemented in QML. It keeps the island layout, workspace switcher, clock, launcher, system tray and selectable right-side modules. CPU and RAM show circular gauges with compact percentages. The border cycles through Matugen primary, secondary and tertiary colors over 18 seconds. Palette and settings reload via IPC without restarting the bar. The old Waybar files remain as a fallback and as the CSS palette source for the Rust window border helper.
+
+For an existing installation, run inside Niri:
+
+```bash
+git pull --ff-only
+bash scripts/update-bar
+```
+
+The updater validates the new Niri startup configuration and waits for the Quickshell IPC endpoint before stopping Waybar. The previous startup and changed files are backed up. If the bar fails, inspect `~/.local/state/tqq-niri-rice/bar.log`. To select modules, reopen Control Center and click its gear. The module selection is stored in `~/.config/tqq-niri-rice/bar.json`. Disk is disabled by default; CPU and RAM can be enabled in the menu. The current implementation shows one panel on the default output.

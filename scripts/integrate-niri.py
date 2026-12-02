@@ -134,6 +134,7 @@ def main() -> int:
     local_bin = Path(sys.argv[2])
     text = config_path.read_text() if config_path.exists() else ""
     text = remove_network_applet(text)
+    text = re.sub(r'(?m)^[ \t]*(?:spawn-at-startup|spawn-sh-at-startup)[ \t]+"waybar"[ \t]*;?[ \t]*(?:\n|$)', "", text)
 
     # Remove a standalone terminal-only shortcut left by the focused updater,
     # before rebuilding the managed TQQ bind block on a full install.
@@ -364,11 +365,11 @@ def main() -> int:
 
     startup_entries = []
     startup_apps = ["dunst"]
-    if shutil.which("waybar"):
-        startup_apps.append("waybar")
-        # Waybar and TQQ Wi-Fi handle networking; keep the Bluetooth tray applet.
-        if shutil.which("blueman-applet"):
-            startup_apps.append("blueman-applet")
+    if shutil.which("blueman-applet"):
+        startup_apps.append("blueman-applet")
+    bar_start = 'spawn-at-startup "quickshell" "--no-duplicate" "--config" "tqq-bar"'
+    if bar_start not in [line.strip() for line in text.splitlines()]:
+        startup_entries.append(bar_start)
     for app in startup_apps:
         if not re.search(
             r"(?m)^\s*(?:spawn-at-startup|spawn-sh-at-startup)\b[^\n]*\b" + app + r"\b",
@@ -409,7 +410,7 @@ def main() -> int:
     config_path.write_text(text)
     print(
         "Preserved user Niri settings; migrated legacy rice labels, removed the duplicate Kitty rule, "
-        f"and added TQQ wallpaper ({wallpaper_key}), Quickshell Wi-Fi ({wifi_key}), radial Alt+Tab, dashboard ({dashboard_key}), lock ({lock_key}), launcher ({launcher_key}), terminal (Mod+Return), screenshots ({screenshot_key or 'Print'}), native workspace/audio controls, and Dunst/Waybar/Bluetooth applet startup when available."
+        f"and added TQQ wallpaper ({wallpaper_key}), Quickshell Wi-Fi ({wifi_key}), radial Alt+Tab, dashboard ({dashboard_key}), lock ({lock_key}), launcher ({launcher_key}), terminal (Mod+Return), screenshots ({screenshot_key or 'Print'}), native workspace/audio controls, and Dunst/Quickshell bar/Bluetooth applet startup when available."
     )
     return 0
 

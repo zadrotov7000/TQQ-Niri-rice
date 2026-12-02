@@ -6,5 +6,6 @@
   "muted": "{{colors.on_surface_variant.default.hex}}",
   "primary": "{{colors.primary.default.hex}}",
   "on_primary": "{{colors.on_primary.default.hex}}",
-  "secondary": "{{colors.secondary.default.hex}}"
+  "secondary": "{{colors.secondary.default.hex}}",
+  "tertiary": "{{colors.tertiary.default.hex}}"
 }

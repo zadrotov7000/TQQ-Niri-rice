@@ -543,11 +543,11 @@ PanelWindow {
                     for (const item of items) selection[item.key] = item.enabled;
                     root.barSelection = selection;
                     root.barModules = items;
-                } catch (error) { root.barStatus = "Could not read Waybar configuration."; }
+                } catch (error) { root.barStatus = "Could not read bar configuration."; }
             }
         }
         onExited: function(code, status) {
-            if (code !== 0) root.barStatus = "Could not read Waybar configuration.";
+            if (code !== 0) root.barStatus = "Could not read bar configuration.";
         }
     }
 
@@ -556,13 +556,13 @@ PanelWindow {
         command: [Quickshell.env("HOME") + "/.local/bin/tqq-bar-settings", "apply", JSON.stringify(root.barSelection)]
         onExited: function(code, status) {
             if (code === 0) { barDialog.close(); }
-            else root.barStatus = "Could not save Waybar configuration.";
+            else root.barStatus = "Could not save bar configuration.";
         }
     }
 
     TqqDialog {
         id: barDialog
-        title: "Waybar · Right side"
+        title: "TQQ Bar · Right side"
         width: 390
         onOpened: {
             root.barStatus = "Choose which modules to show.";
@@ -651,7 +651,7 @@ PanelWindow {
                     Layout.preferredHeight: 36
                     onClicked: barDialog.open()
                     ToolTip.visible: hovered
-                    ToolTip.text: "Waybar settings"
+                    ToolTip.text: "Bar settings"
                 }
                 Text { text: root.mediaInfo; color: root.fg; font.pixelSize: 12; elide: Text.ElideRight; Layout.maximumWidth: 250 }
                 Item { Layout.fillWidth: true }

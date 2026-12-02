@@ -42,6 +42,7 @@ for script in \
     "$ROOT/scripts/tqq-lock-screen" \
     "$ROOT/scripts/update-lockscreen" \
     "$ROOT/scripts/update-language" \
+    "$ROOT/scripts/update-bar" \
     "$ROOT/scripts/setup-fastfetch" \
     "$ROOT/scripts/configure-fastfetch-autostart"; do
     if ! bash -n "$script"; then
@@ -51,7 +52,7 @@ for script in \
 done
 
 # Compile Python helpers in memory so syntax checks do not leave __pycache__ files.
-python3 - "$ROOT/scripts/integrate-niri.py" "$ROOT/scripts/tqq-avatar" "$ROOT/scripts/tqq-layout" "$ROOT/scripts/tqq-bar-settings" <<'PYCHECK'
+python3 - "$ROOT/scripts/integrate-niri.py" "$ROOT/scripts/tqq-avatar" "$ROOT/scripts/tqq-layout" "$ROOT/scripts/tqq-bar-settings" "$ROOT/scripts/tqq-bar-stats" <<'PYCHECK'
 from pathlib import Path
 import sys
 
@@ -245,7 +246,7 @@ progress_mark 79 "Copying wallpapers"
 # Install only the launchers and helpers used by the current Quickshell setup.
 for script_name in \
     select-wallpaper tqq-refresh-rice tqq-dashboard tqq-launcher tqq-wifi tqq-switcher \
-    tqq-region tqq-lock-screen tqq-avatar tqq-layout tqq-bar-settings configure-fastfetch-autostart \
+    tqq-region tqq-lock-screen tqq-avatar tqq-layout tqq-bar-settings tqq-bar-stats configure-fastfetch-autostart \
     check-dependencies install-dependencies install-icon-fonts restore-niri-default; do
     source_file="$ROOT/scripts/$script_name"
     if [[ ! -f "$source_file" ]]; then
@@ -264,6 +265,7 @@ if [[ -e "$LOCAL_BIN/integrate-niri.py" ]]; then
     cp -a "$LOCAL_BIN/integrate-niri.py" "$BACKUP/local-bin/integrate-niri.py"
 fi
 install -m 0755 "$ROOT/scripts/integrate-niri.py" "$LOCAL_BIN/integrate-niri.py"
+"$LOCAL_BIN/tqq-bar-settings" init
 progress_mark 85 "Installing launchers"
 
 NIRI_CONFIG="$CONFIG_HOME/niri/config.kdl"
