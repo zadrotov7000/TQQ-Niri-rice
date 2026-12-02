@@ -10,15 +10,15 @@ import sys
 import tempfile
 
 MODULES = [
+    ("cpu", "CPU"),
+    ("memory", "RAM"),
+    ("disk", "Disk space"),
     ("custom/notification", "Notifications"),
     ("custom/language", "Keyboard layout"),
     ("network", "Wi-Fi / network"),
     ("pulseaudio", "Volume"),
     ("tray", "System tray / Bluetooth"),
-    ("cpu", "CPU"),
-    ("memory", "RAM"),
     ("battery", "Battery"),
-    ("disk", "Disk space"),
 ]
 DEFAULT = ["custom/notification", "custom/language", "network", "pulseaudio", "tray"]
 KEYS = [key for key, _ in MODULES]
@@ -85,8 +85,7 @@ def main():
     selections = json.loads(sys.argv[2])
     if not isinstance(selections, dict) or set(selections) != set(KEYS) or any(type(v) is not bool for v in selections.values()):
         raise ValueError("Invalid module selection.")
-    updated = [key for key in right if key in selections and selections[key]]
-    updated += [key for key in KEYS if selections[key] and key not in updated]
+    updated = [key for key in KEYS if selections[key]]
     if updated != right or not path.exists():
         data["modules-right"] = updated
         write(path, data)

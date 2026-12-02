@@ -9,21 +9,26 @@ import Quickshell.Services.SystemTray
 PanelWindow {
     id: root
     anchors { top: true; left: true; right: true }
-    margins { top: 8; left: 12; right: 12 }
-    implicitHeight: 40
+    // Reserve the entire top strip; visual padding is internal, not layer margins.
+    implicitHeight: 50
+    exclusiveZone: implicitHeight
     color: "transparent"
-    exclusionMode: ExclusionMode.Normal
     WlrLayershell.namespace: "tqq-bar"
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
     readonly property string bin: Quickshell.env("HOME") + "/.local/bin/"
     readonly property string configHome: Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config"
+    readonly property var moduleOrder: ["cpu", "memory", "disk", "custom/notification", "custom/language", "network", "pulseaudio", "tray", "battery"]
     property var modules: ["custom/notification", "custom/language", "network", "pulseaudio", "tray"]
+    readonly property var orderedModules: moduleOrder.filter(key => modules.indexOf(key) !== -1)
+    readonly property int edgePadding: 14
+    readonly property int islandSpacing: 7
     property var stats: ({cpu: 0, ram: 0, battery: -1, batteryStatus: "", disk: 0, network: "offline", signal: 0, volume: -1, muted: false, notifications: 0})
     property var workspaces: []
-    property string layoutText: "⌨"
-    property string layoutFlag: ""
+    property string layoutText: "Keyboard"
+    property string layoutFlag: "⌨"
+    readonly property string compactLayout: layoutText.replace(/\s*\([^)]*\)\s*$/, "").trim() || layoutText
     property string clockText: Qt.formatDateTime(new Date(), "HH:mm  ·  dd MMM")
     property color primary: "#d8a6c2"
     property color secondary: "#a6b5ec"
@@ -137,7 +142,7 @@ PanelWindow {
         property alias content: body.data
         property string hint: ""
         signal clicked(int button)
-        implicitWidth: body.implicitWidth + 22
+        implicitWidth: body.implicitWidth + 20
         implicitHeight: 32
         radius: 16
         color: hit.containsMouse ? Qt.lighter(root.surface, 1.3) : Qt.alpha(root.surface, 0.94)
@@ -166,8 +171,8 @@ PanelWindow {
     component Gauge: Item {
         id: gauge
         property real value: 0
-        implicitWidth: 24
-        implicitHeight: 24
+        implicitWidth: 26
+        implicitHeight: 26
         property real smoothValue: value
         Behavior on smoothValue { NumberAnimation { duration: 350; easing.type: Easing.OutCubic } }
         onSmoothValueChanged: arc.requestPaint()
@@ -200,9 +205,11 @@ PanelWindow {
     }
 
     Row {
+        id: leftGroup
         anchors.left: parent.left
+        anchors.leftMargin: root.edgePadding
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 7
+        spacing: root.islandSpacing
         Island {
             hint: "Applications"
             onClicked: root.helper("tqq-launcher")
@@ -224,17 +231,25 @@ PanelWindow {
         }
     }
     Island {
-        anchors.centerIn: parent
+        id: clockIsland
+        anchors.verticalCenter: parent.verticalCenter
+        // Keep the clock centered when possible, but never overlap either group.
+        readonly property real minX: leftGroup.x + leftGroup.width + root.islandSpacing
+        readonly property real maxX: rightGroup.x - root.islandSpacing - width
+        x: Math.max(minX, Math.min((parent.width - width) / 2, maxX))
+        visible: maxX >= minX
         hint: "Control Center"
         onClicked: root.helper("tqq-dashboard")
         content: BarText { text: "◷  " + root.clockText }
     }
     Row {
+        id: rightGroup
         anchors.right: parent.right
+        anchors.rightMargin: root.edgePadding
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 7
+        spacing: root.islandSpacing
         Repeater {
-            model: root.modules
+            model: root.orderedModules
             delegate: Loader {
                 required property string modelData
                 active: modelData !== "battery" || root.stats.battery >= 0
@@ -262,11 +277,11 @@ PanelWindow {
         content: BarText { text: "\uf0f3  " + root.stats.notifications; font.family: "FontAwesome" }
     } }
     Component { id: language; Island {
-        hint: "Switch keyboard layout"
+        hint: root.layoutText + " · Click to switch layout"
         onClicked: root.run(["niri","msg","action","switch-layout","next"])
         content: [
             Text { text: root.layoutFlag; font.family: "Noto Color Emoji"; font.pixelSize: 15 },
-            BarText { text: root.layoutText; elide: Text.ElideRight; Layout.maximumWidth: 125 }
+            BarText { text: root.compactLayout; elide: Text.ElideRight; Layout.maximumWidth: 90 }
         ]
     } }
     Component { id: network; Island {
@@ -287,11 +302,11 @@ PanelWindow {
     } }
     Component { id: cpuGauge; Island {
         hint: "CPU usage"
-        content: [BarText { text: "CPU"; font.pixelSize: 10 }, Gauge { value: root.stats.cpu }]
+        content: [BarText { text: "CPU"; font.pixelSize: 9 }, Gauge { value: root.stats.cpu }]
     } }
     Component { id: ramGauge; Island {
         hint: "RAM usage"
-        content: [BarText { text: "RAM"; font.pixelSize: 10 }, Gauge { value: root.stats.ram }]
+        content: [BarText { text: "RAM"; font.pixelSize: 9 }, Gauge { value: root.stats.ram }]
     } }
     Component { id: battery; Island {
         hint: "Battery " + root.stats.batteryStatus
