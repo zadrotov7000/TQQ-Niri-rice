@@ -1119,7 +1119,7 @@ PanelWindow {
                 Layout.fillWidth: true
                 spacing: 8
                 Repeater {
-                    model: ["Overview", "System", "Wallpapers", "Bar", "Settings"]
+                    model: ["Overview", "System", "Wallpapers", "Bar"]
                     delegate: TqqButton {
                         id: tabButton
                         required property int index
@@ -1179,7 +1179,7 @@ PanelWindow {
                                     required property string modelData
                                     Layout.fillWidth: true
                                     text: modelData
-                                    color: "#FFFFFF"
+                                    color: root.fg
                                     font.pixelSize: 9
                                     horizontalAlignment: Text.AlignHCenter
                                 }
@@ -1187,16 +1187,21 @@ PanelWindow {
                             Repeater {
                                 model: root.calendarCells
                                 delegate: Rectangle {
+                                    id: calendarDay
                                     required property int modelData
+                                    readonly property bool isToday: modelData > 0 && modelData === root.selectedDay
+                                        && root.monthCursor.getMonth() === new Date().getMonth()
+                                        && root.monthCursor.getFullYear() === new Date().getFullYear()
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: 34
                                     radius: 8
-                                    color: modelData === root.selectedDay && root.monthCursor.getMonth() === new Date().getMonth() && root.monthCursor.getFullYear() === new Date().getFullYear() ? root.accent : "transparent"
+                                    color: isToday ? root.accent : "transparent"
                                     Text {
                                         anchors.centerIn: parent
-                                        text: modelData > 0 ? modelData : ""
-                                        color: parent.color === "transparent" ? "#FFFFFF" : root.accentForeground
-                                        font.pixelSize: 11
+                                        text: calendarDay.modelData > 0 ? calendarDay.modelData : ""
+                                        color: calendarDay.isToday ? root.accentForeground : root.fg
+                                        font.pixelSize: 12
+                                        font.bold: calendarDay.isToday
                                     }
                                 }
                             }
@@ -1861,23 +1866,8 @@ PanelWindow {
                 }
             }
 
-            ColumnLayout {
-                visible: root.activeTab === 4
-                Layout.fillWidth: true
-                spacing: 8
-                Text { text: "PERSONAL SETTINGS"; color: root.accent; font.bold: true; font.pixelSize: 13 }
-                TqqButton {
-                    text: "Weather location  ·  " + root.weatherRegion
-                    Layout.fillWidth: true
-                    onClicked: regionDialog.open()
-                }
-            }
-            Item {
-                visible: root.activeTab === 4
-                Layout.fillHeight: true
-            }
             RowLayout {
-                visible: root.activeTab === 4
+                visible: root.activeTab === 0
                 Layout.fillWidth: true
                 Text { text: "CONTROL CENTER"; color: root.muted; font.pixelSize: 9; font.letterSpacing: 1 }
                 TqqButton {
