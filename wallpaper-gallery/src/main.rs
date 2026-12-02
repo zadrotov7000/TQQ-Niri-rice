@@ -28,7 +28,6 @@ const IMAGE_EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "webp"];
 #[derive(Clone, Copy)]
 struct Color(f64, f64, f64);
 
-const TEXT: Color = Color(0.97, 0.95, 1.0);
 const MUTED: Color = Color(0.84, 0.81, 0.91);
 const ACCENT: Color = Color(0.78, 0.55, 0.96);
 
@@ -327,41 +326,6 @@ fn draw_card(
     cr.restore().ok();
 }
 
-fn wallpaper_labels(path: &Path) -> (String, String) {
-    const CHARACTERS: [(&str, &str); 5] = [
-        ("ichika_nakano", "Ichika Nakano"),
-        ("nino_nakano", "Nino Nakano"),
-        ("miku_nakano", "Miku Nakano"),
-        ("yotsuba_nakano", "Yotsuba Nakano"),
-        ("itsuki_nakano", "Itsuki Nakano"),
-    ];
-
-    let stem = path
-        .file_stem()
-        .and_then(|value| value.to_str())
-        .unwrap_or("")
-        .to_ascii_lowercase();
-    let matched: Vec<&str> = CHARACTERS
-        .iter()
-        .filter_map(|(slug, label)| stem.contains(*slug).then_some(*label))
-        .collect();
-
-    match matched.as_slice() {
-        [character] => (
-            (*character).to_string(),
-            "The Quintessential Quintuplets".to_string(),
-        ),
-        [] => (
-            "The Quintessential Quintuplets".to_string(),
-            "Wallpaper".to_string(),
-        ),
-        _ => (
-            "The Quintessential Quintuplets".to_string(),
-            "Group artwork".to_string(),
-        ),
-    }
-}
-
 fn draw_gallery(model: &mut Model, cr: &Context, width: i32, height: i32) {
     let width = width as f64;
     let height = height as f64;
@@ -456,8 +420,6 @@ fn draw_gallery(model: &mut Model, cr: &Context, width: i32, height: i32) {
     }
 
     let wallpaper = &model.wallpapers[selected_index];
-    let (title, _) = wallpaper_labels(&wallpaper.path);
-    draw_text(cr, &title, 0.0, height - 60.0, 15.0, TEXT, true, true, width);
     let swatch_size = 12.0;
     let gap = 7.0;
     let start = (width - (5.0 * swatch_size + 4.0 * gap)) / 2.0;

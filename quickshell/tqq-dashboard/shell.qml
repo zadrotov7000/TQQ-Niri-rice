@@ -48,21 +48,19 @@ PanelWindow {
     property string wallpaperStatus: ""
     property string wallpaperOperation: ""
     property string wallpaperPath: ""
-    property string wallpaperName: ""
     property string previewPath: ""
     property string previewUrl: ""
     property var previewPalette: ({})
     property string previewStatus: ""
     property bool previewImport: true
 
-    function showWallpaperPreview(path, url, name, importing) {
+    function showWallpaperPreview(path, url, importing) {
         if (wallPreview.running || wallAction.running || wallRead.running) return;
         previewPath = path;
         previewUrl = url;
         previewImport = importing;
         previewPalette = ({});
         previewStatus = "Analyzing image with Matugen…";
-        nameField.text = name;
         wallpaperPreviewDialog.open();
         wallPreview.running = true;
     }
@@ -80,11 +78,10 @@ PanelWindow {
         }
     }
 
-    function wallpaperAction(operation, path, title) {
+    function wallpaperAction(operation, path) {
         if (wallAction.running || wallRead.running) return;
         wallpaperOperation = operation;
         wallpaperPath = path;
-        wallpaperName = title || "";
         wallpaperStatus = "Working…";
         wallAction.running = true;
     }
@@ -628,9 +625,7 @@ PanelWindow {
 
     Process {
         id: wallAction
-        command: root.wallpaperOperation === "add" && root.wallpaperName.length
-            ? [Quickshell.env("HOME") + "/.local/bin/tqq-wallpapers", "add", root.wallpaperPath, root.wallpaperName]
-            : [Quickshell.env("HOME") + "/.local/bin/tqq-wallpapers", root.wallpaperOperation, root.wallpaperPath]
+        command: [Quickshell.env("HOME") + "/.local/bin/tqq-wallpapers", root.wallpaperOperation, root.wallpaperPath]
         stdout: StdioCollector {
             onStreamFinished: { if (text.trim().length) root.wallpaperStatus = text.trim(); }
         }
@@ -713,21 +708,6 @@ PanelWindow {
                 asynchronous: true
                 cache: false
             }
-            TextField {
-                id: nameField
-                visible: root.previewImport
-                Layout.fillWidth: true
-                placeholderText: "Wallpaper name"
-                color: root.fg
-                placeholderTextColor: root.muted
-                selectByMouse: true
-                maximumLength: 100
-                background: Rectangle {
-                    radius: 8
-                    color: root.bg
-                    border.color: nameField.activeFocus ? root.accent : root.surfaceHigh
-                }
-            }
             Text {
                 Layout.fillWidth: true
                 text: root.previewStatus
@@ -802,9 +782,9 @@ PanelWindow {
                 TqqButton {
                     text: root.previewImport ? "Add wallpaper" : "Apply wallpaper"
                     Layout.fillWidth: true
-                    enabled: !wallAction.running && !wallRead.running && (!root.previewImport || nameField.text.trim().length > 0)
+                    enabled: !wallAction.running && !wallRead.running
                     onClicked: {
-                        root.wallpaperAction(root.previewImport ? "add" : "apply", root.previewPath, nameField.text.trim());
+                        root.wallpaperAction(root.previewImport ? "add" : "apply", root.previewPath);
                         wallpaperPreviewDialog.close();
                     }
                 }
@@ -858,7 +838,7 @@ PanelWindow {
                         if (modelData.directory) root.browseFolder(modelData.path);
                         else {
                             wallpaperBrowser.close();
-                            root.showWallpaperPreview(modelData.path, modelData.url, modelData.stem, true);
+                            root.showWallpaperPreview(modelData.path, modelData.url, true);
                         }
                     }
                 }
@@ -1381,7 +1361,7 @@ PanelWindow {
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
                                     enabled: !wallPreview.running && !wallRead.running && !wallAction.running
-                                    onClicked: root.showWallpaperPreview(wallpaperCard.modelData.path, wallpaperCard.modelData.url, wallpaperCard.modelData.name, false)
+                                    onClicked: root.showWallpaperPreview(wallpaperCard.modelData.path, wallpaperCard.modelData.url, false)
                                 }
                                 sourceSize.width: 320
                                 sourceSize.height: 180
