@@ -19,12 +19,12 @@ PanelWindow {
 
     readonly property string bin: Quickshell.env("HOME") + "/.local/bin/"
     readonly property string configHome: Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config"
-    readonly property var moduleOrder: ["cpu", "memory", "disk", "custom/notification", "custom/language", "network", "pulseaudio", "tray", "battery"]
-    property var modules: ["custom/notification", "custom/language", "network", "pulseaudio", "tray"]
+    readonly property var moduleOrder: ["cpu", "memory", "disk", "custom/notification", "custom/language", "network", "pulseaudio", "brightness", "tray", "battery"]
+    property var modules: ["custom/notification", "custom/language", "network", "pulseaudio", "brightness", "tray"]
     readonly property var orderedModules: moduleOrder.filter(key => modules.indexOf(key) !== -1)
     readonly property int edgePadding: 14
     readonly property int islandSpacing: 7
-    property var stats: ({cpu: 0, ram: 0, battery: -1, batteryStatus: "", disk: 0, network: "offline", signal: 0, volume: -1, muted: false, notifications: 0})
+    property var stats: ({cpu: 0, ram: 0, battery: -1, batteryStatus: "", disk: 0, network: "offline", signal: 0, volume: -1, muted: false, brightness: -1, brightnessDevice: "", notifications: 0})
     property var workspaces: []
     property string layoutText: "Keyboard"
     property string layoutFlag: "⌨"
@@ -38,6 +38,187 @@ PanelWindow {
     property real phase: 0
     readonly property color edge: phase < 1 ? blend(primary, secondary, phase)
         : phase < 2 ? blend(secondary, tertiary, phase - 1) : blend(tertiary, primary, phase - 2)
+
+    property string sliderKind: ""
+    property bool sliderMapped: false
+    property bool sliderRevealed: false
+    property real sliderCenter: 0
+    property int requestedVolume: -1
+    property int requestedBrightness: -1
+    property int pendingVolume: -1
+    property int pendingBrightness: -1
+    property string pendingBrightnessDevice: ""
+    readonly property int volumeValue: requestedVolume >= 0 ? requestedVolume : stats.volume
+    readonly property int brightnessValue: requestedBrightness >= 0 ? requestedBrightness : (stats.brightness ?? -1)
+
+    function toggleSlider(kind, island) {
+        if (sliderMapped && sliderKind === kind && sliderRevealed) {
+            closeSlider();
+            return;
+        }
+        const point = island.mapToItem(null, island.width / 2, 0);
+        sliderCenter = point.x;
+        sliderKind = kind;
+        sliderHide.stop();
+        sliderMapped = true;
+        sliderRevealed = true;
+        sliderIdle.restart();
+    }
+    function closeSlider() {
+        sliderIdle.stop();
+        if (!sliderMapped) return;
+        sliderRevealed = false;
+        sliderHide.restart();
+    }
+    function setLevel(kind, raw) {
+        const value = Math.max(kind === "brightness" ? 1 : 0, Math.min(100, Math.round(raw)));
+        if (kind === "brightness") {
+            if (!stats.brightnessDevice) return;
+            requestedBrightness = value;
+            pendingBrightness = value;
+            pendingBrightnessDevice = stats.brightnessDevice;
+            brightnessHold.restart();
+        } else {
+            requestedVolume = value;
+            pendingVolume = value;
+            volumeHold.restart();
+        }
+        if (!levelThrottle.running) levelThrottle.start();
+        sliderIdle.restart();
+    }
+    function applyPending() {
+        if (pendingVolume >= 0 && !volumeWriter.running) {
+            volumeWriter.command = ["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", pendingVolume + "%"];
+            pendingVolume = -1;
+            volumeWriter.running = true;
+        }
+        if (pendingBrightness >= 0 && !brightnessWriter.running) {
+            brightnessWriter.command = ["brightnessctl", "-c", "backlight", "-d", pendingBrightnessDevice, "set", pendingBrightness + "%"];
+            pendingBrightness = -1;
+            brightnessWriter.running = true;
+        }
+    }
+
+    Timer { id: levelThrottle; interval: 85; repeat: true; onTriggered: {
+        root.applyPending();
+        if (root.pendingVolume < 0 && root.pendingBrightness < 0) stop();
+    } }
+    Timer { id: volumeHold; interval: 2800; onTriggered: {
+        if (volumeWriter.running || root.pendingVolume >= 0 || (root.sliderKind === "volume" && levelSlider.pressed)) restart();
+        else root.requestedVolume = -1;
+    } }
+    Timer { id: brightnessHold; interval: 2800; onTriggered: {
+        if (brightnessWriter.running || root.pendingBrightness >= 0 || (root.sliderKind === "brightness" && levelSlider.pressed)) restart();
+        else root.requestedBrightness = -1;
+    } }
+    Process { id: volumeWriter; onExited: function(code, status) {
+        if (code !== 0 && root.pendingVolume < 0) root.requestedVolume = -1;
+        root.applyPending();
+    } }
+    Process { id: brightnessWriter; onExited: function(code, status) {
+        if (code !== 0 && root.pendingBrightness < 0) root.requestedBrightness = -1;
+        root.applyPending();
+    } }
+    Timer { id: sliderHide; interval: 185; onTriggered: {
+        root.sliderMapped = false;
+        root.sliderKind = "";
+    } }
+    Timer { id: sliderIdle; interval: 4500; onTriggered: {
+        if (sliderHover.hovered || levelSlider.pressed) restart();
+        else root.closeSlider();
+    } }
+    onOrderedModulesChanged: {
+        if ((sliderKind === "volume" && !orderedModules.includes("pulseaudio")) ||
+            (sliderKind === "brightness" && !orderedModules.includes("brightness"))) closeSlider();
+    }
+
+    // An independent anchored popup, not an enlarged exclusive-zone panel.
+    PopupWindow {
+        id: levelPopup
+        anchor.window: root
+        anchor.rect.x: Math.round(Math.max(8, Math.min(root.width - width - 8, root.sliderCenter - width / 2)))
+        anchor.rect.y: root.height - 2
+        width: 220
+        height: 74
+        color: "transparent"
+        visible: root.sliderMapped
+        onVisibleChanged: {
+            if (!visible && root.sliderMapped && !sliderHide.running) {
+                root.sliderMapped = false;
+                root.sliderRevealed = false;
+                root.sliderKind = "";
+                sliderIdle.stop();
+            }
+        }
+        Item {
+            anchors.fill: parent
+            clip: true
+            Rectangle {
+                id: sliderCard
+                x: 2
+                y: root.sliderRevealed ? 3 : -height - 2
+                width: parent.width - 4
+                height: 66
+                opacity: root.sliderRevealed ? 1 : 0
+                radius: 15
+                color: root.surface
+                border.color: root.edge
+                border.width: 2
+                Behavior on y { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                Behavior on opacity { NumberAnimation { duration: 150 } }
+                HoverHandler { id: sliderHover }
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 10
+                    spacing: 0
+                    RowLayout {
+                        Layout.fillWidth: true
+                        BarText { text: root.sliderKind === "brightness" ? "\uf185" : "\uf028"; font.family: "FontAwesome"; color: root.primary }
+                        BarText { text: root.sliderKind === "brightness" ? "Brightness" : "Volume"; font.pixelSize: 11 }
+                        Item { Layout.fillWidth: true }
+                        BarText {
+                            text: (root.sliderKind === "brightness" ? Math.max(0, root.brightnessValue) : Math.max(0, root.volumeValue)) + "%"
+                            font.pixelSize: 11
+                        }
+                    }
+                    Slider {
+                        id: levelSlider
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 26
+                        from: root.sliderKind === "brightness" ? 1 : 0
+                        to: 100
+                        stepSize: 1
+                        enabled: root.sliderKind === "brightness" ? root.brightnessValue >= 0 : root.volumeValue >= 0
+                        value: Math.max(from, Math.min(to, root.sliderKind === "brightness" ? root.brightnessValue : root.volumeValue))
+                        onMoved: root.setLevel(root.sliderKind, value)
+                        onPressedChanged: if (!pressed && root.sliderMapped) { root.applyPending(); sliderIdle.restart(); }
+                        background: Rectangle {
+                            x: levelSlider.leftPadding
+                            y: levelSlider.topPadding + levelSlider.availableHeight / 2 - height / 2
+                            width: levelSlider.availableWidth
+                            height: 6
+                            radius: 3
+                            color: Qt.alpha(root.foreground, 0.18)
+                            Rectangle {
+                                width: parent.width * levelSlider.visualPosition
+                                height: parent.height
+                                radius: 3
+                                color: root.primary
+                            }
+                        }
+                        handle: Rectangle {
+                            x: levelSlider.leftPadding + levelSlider.visualPosition * (levelSlider.availableWidth - width)
+                            y: levelSlider.topPadding + levelSlider.availableHeight / 2 - height / 2
+                            width: 14; height: 14; radius: 7
+                            color: root.foreground
+                            border.color: root.primary
+                            border.width: 1
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     function blend(a, b, t) {
         return Qt.rgba(a.r + (b.r-a.r)*t, a.g + (b.g-a.g)*t, a.b + (b.b-a.b)*t, 1);
@@ -157,9 +338,6 @@ PanelWindow {
             onClicked: function(mouse) { island.clicked(mouse.button); }
         }
         RowLayout { id: body; anchors.centerIn: parent; spacing: 5 }
-        ToolTip.visible: hit.containsMouse && hint.length > 0
-        ToolTip.text: hint
-        ToolTip.delay: 450
     }
     component BarText: Text {
         color: root.foreground
@@ -252,7 +430,7 @@ PanelWindow {
             model: root.orderedModules
             delegate: Loader {
                 required property string modelData
-                active: modelData !== "battery" || root.stats.battery >= 0
+                active: (modelData !== "battery" || root.stats.battery >= 0) && (modelData !== "brightness" || root.brightnessValue >= 0)
                 visible: active && item !== null && (modelData !== "tray" || SystemTray.items.values.length > 0)
                 sourceComponent: {
                     switch (modelData) {
@@ -260,6 +438,7 @@ PanelWindow {
                     case "custom/language": return language;
                     case "network": return network;
                     case "pulseaudio": return volume;
+                    case "brightness": return brightness;
                     case "tray": return tray;
                     case "cpu": return cpuGauge;
                     case "memory": return ramGauge;
@@ -293,11 +472,22 @@ PanelWindow {
         ]
     } }
     Component { id: volume; Island {
-        hint: "Volume: left mixer / right mute"
-        onClicked: function(button) { root.run(button === Qt.RightButton ? ["wpctl","set-mute","@DEFAULT_AUDIO_SINK@","toggle"] : ["pavucontrol"]); }
+        id: volumeIsland
+        onClicked: function(button) {
+            if (button === Qt.RightButton) root.run(["wpctl","set-mute","@DEFAULT_AUDIO_SINK@","toggle"]);
+            else root.toggleSlider("volume", volumeIsland);
+        }
         content: [
             BarText { font.family: "FontAwesome"; text: root.stats.muted ? "\uf026" : "\uf028" },
-            BarText { text: root.stats.muted ? "muted" : root.stats.volume < 0 ? "—" : root.stats.volume + "%" }
+            BarText { text: root.stats.muted ? "muted" : root.volumeValue < 0 ? "—" : root.volumeValue + "%" }
+        ]
+    } }
+    Component { id: brightness; Island {
+        id: brightnessIsland
+        onClicked: root.toggleSlider("brightness", brightnessIsland)
+        content: [
+            BarText { font.family: "FontAwesome"; text: "\uf185" },
+            BarText { text: root.brightnessValue + "%" }
         ]
     } }
     Component { id: cpuGauge; Island {

@@ -86,6 +86,22 @@ fn battery() -> (i64,String) {
     }
     (-1,String::new())
 }
+// The same backlight device is used for reading and writing brightness.
+fn brightness() -> (i64, String) {
+    let Ok(paths) = fs::read_dir("/sys/class/backlight") else { return (-1, String::new()); };
+    let mut devices: Vec<_> = paths.flatten().map(|entry| entry.path()).collect();
+    devices.sort();
+    for path in devices {
+        let read = |file: &str| fs::read_to_string(path.join(file)).ok()?.trim().parse::<u64>().ok();
+        if let (Some(level), Some(maximum)) = (read("brightness"), read("max_brightness")) {
+            if maximum > 0 {
+                let percent = (100.0 * level as f64 / maximum as f64).round().clamp(0.0,100.0) as i64;
+                return (percent, path.file_name().unwrap_or_default().to_string_lossy().into_owned());
+            }
+        }
+    }
+    (-1, String::new())
+}
 fn network() -> (&'static str,i64) {
     if let Ok(text) = fs::read_to_string("/proc/net/wireless") {
         for l in text.lines().skip(2) {
@@ -129,7 +145,7 @@ fn stats(once: bool) -> Result<()> {
     let mut previous = cpu().unwrap_or_default();
     let mut count = 0u64;
     let mut data = json!({"cpu":0,"ram":0,"battery":-1,"batteryStatus":"","disk":0,
-        "network":"offline","signal":0,"volume":-1,"muted":false,"notifications":0});
+        "network":"offline","signal":0,"volume":-1,"muted":false,"brightness":-1,"brightnessDevice":"","notifications":0});
     loop {
         if let Some(now) = cpu() {
             if now.0 > previous.0 { data["cpu"] = json!(cpu_percent(previous, now)); }
@@ -138,6 +154,8 @@ fn stats(once: bool) -> Result<()> {
         if let Some(ram) = memory() { data["ram"] = json!(ram); }
         let (kind, signal) = network();
         data["network"] = json!(kind); data["signal"] = json!(signal);
+        let (level, device) = brightness();
+        data["brightness"] = json!(level); data["brightnessDevice"] = json!(device);
         let audio = command("wpctl", &["get-volume","@DEFAULT_AUDIO_SINK@"]);
         let volume = audio.split_once("Volume:").and_then(|(_,v)| v.split_whitespace().next()?.parse::<f64>().ok())
             .map(|v| (v*100.0).round() as i64).unwrap_or(-1);
@@ -272,8 +290,17 @@ fn layouts(stdin: bool) -> Result<()> {
 // Keep the existing bar JSON, module names and Control Center IPC contract.
 const MODULES: &[(&str,&str)] = &[("cpu","CPU"),("memory","RAM"),("disk","Disk space"),
     ("custom/notification","Notifications"),("custom/language","Keyboard layout"),
-    ("network","Wi-Fi / network"),("pulseaudio","Volume"),("tray","System tray / Bluetooth"),("battery","Battery")];
-const DEFAULT: &[&str] = &["custom/notification","custom/language","network","pulseaudio","tray"];
+    ("network","Wi-Fi / network"),("pulseaudio","Volume"),("brightness","Brightness"),("tray","System tray / Bluetooth"),("battery","Battery")];
+const DEFAULT: &[&str] = &["custom/notification","custom/language","network","pulseaudio","brightness","tray"];
+fn add_brightness_module(data: &mut Value) -> bool {
+    if data["brightnessModuleAdded"].as_bool() == Some(true) { return false; }
+    if let Some(right) = data["modules-right"].as_array_mut() {
+        if !right.iter().any(|v| v.as_str() == Some("brightness")) { right.push(json!("brightness")); }
+        data["brightnessModuleAdded"] = json!(true);
+        return true;
+    }
+    false
+}
 fn bar_read(path: &Path) -> Result<Value> {
     if path.exists() {
         let data: Value = serde_json::from_str(&fs::read_to_string(path)?)?;
@@ -310,9 +337,10 @@ fn bar_settings(args: &[String]) -> Result<()> {
     let path = config().join("bar.json");
     regular_path(&path)?;
     let mut data = bar_read(&path)?;
+    let migrated = add_brightness_module(&mut data);
     let right = data["modules-right"].as_array().ok_or("Invalid modules-right")?;
     match args.first().map(String::as_str) {
-        Some("init") if args.len()==1 => { if !path.exists() { bar_write(&path,&data)?; } }
+        Some("init") if args.len()==1 => { if migrated || !path.exists() { bar_write(&path,&data)?; } }
         Some("get") if args.len()==1 => emit(&data)?,
         Some("list") if args.len()==1 => {
             emit(&json!(MODULES.iter().map(|(key,label)| json!({"key":key,"label":label,
@@ -325,7 +353,7 @@ fn bar_settings(args: &[String]) -> Result<()> {
                 return Err("Invalid module selection".into());
             }
             let updated: Vec<_> = MODULES.iter().filter(|(k,_)| selections.get(*k).and_then(Value::as_bool)==Some(true)).map(|(k,_)| json!(k)).collect();
-            if updated.as_slice() != right.as_slice() || !path.exists() {
+            if migrated || updated.as_slice() != right.as_slice() || !path.exists() {
                 data["modules-right"] = json!(updated);
                 bar_write(&path,&data)?;
                 let _ = command("quickshell",&["--config","tqq-bar","ipc","call","tqqBar","reloadSettings"]);
@@ -428,6 +456,14 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test] fn brightness_migration_preserves_selection() {
+        let mut data = json!({"modules-right":["cpu","pulseaudio"]});
+        assert!(add_brightness_module(&mut data));
+        assert_eq!(data["modules-right"], json!(["cpu","pulseaudio","brightness"]));
+        data["modules-right"] = json!(["cpu","pulseaudio"]);
+        assert!(!add_brightness_module(&mut data));
+        assert_eq!(data["modules-right"], json!(["cpu","pulseaudio"]));
+    }
     #[test] fn cpu_delta() { assert_eq!(cpu_percent((100,50),(200,75)),75); }
     #[test] fn flags_and_unknowns() { assert_eq!(flag("UA"),"🇺🇦"); assert_eq!(flag("US"),"🇺🇸"); assert_eq!(flag(""),"⌨"); }
     #[test] fn catalog_and_switches() {

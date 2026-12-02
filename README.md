@@ -323,3 +323,7 @@ rebuild the wallpaper gallery. Existing module selections and avatars remain.
 ### Compact radial wallpaper gallery
 
 Super+B opens the bottom-centered Rust/GTK gallery with an animated rolling arc. Scroll or use the arrow keys to browse; the selected preview is larger and keeps its original aspect ratio. Enter or click the selected card to apply, Esc or Super+B to roll it back down. Update just the gallery with `git pull --ff-only` followed by `bash scripts/update-wallpaper-gallery` (no bar or core rebuild). The previous gallery binary and launcher are backed up.
+
+### Bar volume and brightness sliders
+
+Hover tooltips are disabled on TQQ Bar. Left-click the volume or brightness island to open a compact animated Matugen-colored slider directly below it; click the same island again to close, or leave the popup idle. Right-click volume to mute. The brightness module is enabled once on upgrade and can be disabled in Control Center; it is hidden if no Linux backlight device exists. The bar uses kernel backlight counters and brightnessctl, with a minimum slider value of 1% and throttled writes. Existing module selections are preserved. Update with `bash scripts/update-bar` after pulling the repository.
