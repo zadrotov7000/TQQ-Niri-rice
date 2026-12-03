@@ -42,22 +42,28 @@ jobs:
           components: rustfmt
       - name: Validate shell scripts
         run: |
-          bash -n install.sh scripts/select-wallpaper scripts/build-wallpaper-gallery scripts/check-dependencies scripts/install-dependencies scripts/tqq-dashboard scripts/tqq-region scripts/tqq-lock-screen
+          for script in install.sh scripts/installer-ui scripts/select-wallpaper scripts/build-wallpaper-gallery scripts/check-dependencies scripts/install-dependencies scripts/tqq-dashboard scripts/tqq-region scripts/tqq-lock-screen; do bash -n "$script" || exit 1; done
+      - name: Smoke test installer UI
+        run: |
+          source scripts/installer-ui
+          BRAND="Deyra Shell" EDITION="TEST" installer_banner
+          BRAND="Deyra Shell" progress_render 0 "Starting"
+          BRAND="Deyra Shell" progress_render 100 "Done"
       - name: Validate Python scripts
         run: |
-          python3 -m py_compile scripts/integrate-niri.py scripts/configure-swaync.py scripts/wifi-menu.py
+          python3 -m py_compile scripts/integrate-niri.py scripts/tqq-system scripts/tqq-wallpapers scripts/tqq-rice-updater scripts/tqq-system-updater
       - name: Validate JSON configs
         run: |
-          python3 -c 'import json; json.load(open("config/waybar/config")); json.load(open("config/swaync/config.json"))'
+          python3 -c 'import json; json.load(open("config/waybar/config"))'
       - name: Test Niri shortcut migration
         run: |
           tmp="$(mktemp -d)"
           printf 'binds {\n    Super+Space { spawn "fuzzel"; }\n    Super+Return { spawn "kitty"; }\n}\n' > "$tmp/config.kdl"
           python3 scripts/integrate-niri.py "$tmp/config.kdl" "$tmp/bin"
-          grep -q 'Mod+D .*spawn "fuzzel"' "$tmp/config.kdl"
+          grep -q 'Mod+D .*tqq-launcher' "$tmp/config.kdl"
           grep -q 'TQQ Dashboard.*spawn .*tqq-dashboard' "$tmp/config.kdl"
           ! grep -q 'Super+Space .*spawn "fuzzel"' "$tmp/config.kdl"
-          grep -q 'Super+Return .*spawn "kitty"' "$tmp/config.kdl"
+          grep -q 'Mod+Return .*tqq-terminal' "$tmp/config.kdl"
       - name: Format Rust source
         run: cargo fmt --manifest-path wallpaper-gallery/Cargo.toml -- --check
       - name: Check Rust code
