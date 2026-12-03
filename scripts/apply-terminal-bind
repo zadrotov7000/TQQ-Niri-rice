@@ -34,8 +34,8 @@ cp -p -- "$NIRI_CONFIG" "$backup_dir/config.kdl"
 candidate="$(mktemp "$CONFIG_HOME/niri/.tqq-terminal-XXXXXXXX.kdl")"
 trap 'rm -f -- "$candidate"' EXIT
 cp -p -- "$NIRI_CONFIG" "$candidate"
-# Only touch the requested Win+Enter shortcut; keep all existing other Niri
-# shortcuts and TQQ generated sections byte-for-byte unchanged.
+# Only touch the requested Win+Enter shortcut and Kitty prewarm startup;
+# keep unrelated Niri shortcuts and startup settings intact.
 python3 - "$candidate" "$ROOT/scripts/integrate-niri.py" "$LOCAL_BIN/tqq-terminal" <<'PY'
 from pathlib import Path
 import importlib.util
@@ -67,7 +67,13 @@ binding = (
     + json.dumps(sys.argv[3]) + '; }\n'
     '    // END TQQ TERMINAL BIND\n'
 )
-path.write_text(text[:closing] + binding + text[closing:])
+text = text[:closing] + binding + text[closing:]
+# Full installs already add the same command to the managed startup block.
+startup = 'spawn-at-startup ' + json.dumps(sys.argv[3], ensure_ascii=False) + ' "--tqq-prewarm"'
+if startup not in [line.strip() for line in text.splitlines()]:
+    block = '// BEGIN TQQ TERMINAL STARTUP\n' + startup + '\n// END TQQ TERMINAL STARTUP\n\n'
+    text = text[:match.start()] + block + text[match.start():]
+path.write_text(text)
 PY
 if ! niri validate --config "$candidate"; then
     echo "Niri validation failed; the existing config is untouched." >&2
