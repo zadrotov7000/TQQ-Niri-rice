@@ -10,6 +10,13 @@ STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
 BACKUP="$STATE_HOME/tqq-niri-rice/backups/$(date +%Y%m%d-%H%M%S)"
 INSTALL_DEPS=0
 SKIP_DEPS=0
+BRAND="Deyra Shell / TQQ Edition"
+EDITION="TQQ EDITION"
+source "$ROOT/scripts/installer-ui"
+if ((EUID == 0)); then
+    echo "Run the installer as your normal desktop user, without sudo." >&2
+    exit 1
+fi
 
 usage() {
     cat <<'USAGE'
@@ -81,6 +88,8 @@ for arg in "$@"; do
     esac
 done
 
+installer_banner
+printf '   Target: Niri\n\n' >&2
 # Niri creates a complete example config when it first starts.
 # Avoid creating a nearly empty TQQ-only config before that happens.
 EXISTING_NIRI_CONFIG="$CONFIG_HOME/niri/config.kdl"
@@ -96,20 +105,6 @@ PROGRESS=0
 PROGRESS_SPINNER_PID=""
 INSTALL_LOG=""
 
-progress_render() {
-    local percent="$1" label="$2" pulse="${3:-}"
-    local filled=$((percent * 24 / 100))
-    local full empty
-    printf -v full '%*s' "$filled" ''
-    full="${full// /#}"
-    printf -v empty '%*s' "$((24 - filled))" ''
-    empty="${empty// /-}"
-    if [[ -t 2 ]]; then
-        printf '\r\033[2K[TQQ] [%s%s] %3d%% %s %s' "$full" "$empty" "$percent" "$label" "$pulse" >&2
-    else
-        printf '[TQQ] [%s%s] %3d%% %s\n' "$full" "$empty" "$percent" "$label" >&2
-    fi
-}
 progress_mark() {
     PROGRESS="$1"
     progress_render "$PROGRESS" "$2"
@@ -142,7 +137,7 @@ progress_run() {
     else
         local status=$?
         progress_stop_spinner
-        printf '\n[TQQ] Failed at: %s (exit %s). Last 40 log lines:\n' "$label" "$status" >&2
+        printf '\n[%s] Failed at: %s (exit %s). Last 40 log lines:\n' "$BRAND" "$label" "$status" >&2
         tail -n 40 "$INSTALL_LOG" >&2
         return "$status"
     fi
@@ -396,7 +391,7 @@ progress_mark 100 "Installation complete"
 progress_finish
 trap - EXIT
 
-echo "TQQ Niri rice installed. Dashboard: $LOCAL_BIN/tqq-dashboard (Super+Shift+Space)."
+echo "$BRAND installed. Dashboard: $LOCAL_BIN/tqq-dashboard (Super+Shift+Space)."
 echo "Backup: $BACKUP"
 echo "Installation log: $INSTALL_LOG"
 echo "Run $LOCAL_BIN/check-dependencies to check required commands."
