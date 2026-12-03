@@ -18,6 +18,7 @@ python3 -c 'import sys; compile(open(sys.argv[1]).read(), sys.argv[1], "exec")' 
 stage="$(mktemp -d "$STATE_HOME/core-build.XXXXXX")"
 trap 'rm -rf -- "$stage"' EXIT
 bash "$ROOT/scripts/build-core" "$stage/tqq-core"
+bash "$ROOT/scripts/build-system-status" "$stage/tqq-system-status"
 
 for panel in tqq-lock tqq-dashboard; do
     source="$ROOT/quickshell/$panel/shell.qml"
@@ -28,7 +29,7 @@ for panel in tqq-lock tqq-dashboard; do
         exit 1
     fi
 done
-if [[ -L "$LOCAL_BIN/tqq-avatar" || -L "$LOCAL_BIN/tqq-lock-screen" || -L "$LOCAL_BIN/tqq-core" || -L "$LOCAL_BIN/tqq-rice-updater" || -L "$LOCAL_BIN/tqq-system-updater" ]]; then
+if [[ -L "$LOCAL_BIN/tqq-avatar" || -L "$LOCAL_BIN/tqq-lock-screen" || -L "$LOCAL_BIN/tqq-core" || -L "$LOCAL_BIN/tqq-rice-updater" || -L "$LOCAL_BIN/tqq-system-updater" || -L "$LOCAL_BIN/tqq-system-status" ]]; then
     echo "A TQQ launcher is symlink-managed; refusing to overwrite it." >&2
     exit 1
 fi
@@ -48,6 +49,8 @@ fi
 if [[ -f "$LOCAL_BIN/tqq-core" ]]; then cp -p "$LOCAL_BIN/tqq-core" "$BACKUP/tqq-core"; fi
 # Replace atomically, since the current bar may still have the old ELF open.
 mv -fT -- "$stage/tqq-core" "$LOCAL_BIN/tqq-core"
+if [[ -f "$LOCAL_BIN/tqq-system-status" ]]; then cp -p "$LOCAL_BIN/tqq-system-status" "$BACKUP/tqq-system-status"; fi
+mv -fT -- "$stage/tqq-system-status" "$LOCAL_BIN/tqq-system-status"
 install -m 0755 "$ROOT/scripts/tqq-avatar" "$LOCAL_BIN/tqq-avatar"
 if [[ -f "$LOCAL_BIN/tqq-lock-screen" ]]; then
     cp -p -- "$LOCAL_BIN/tqq-lock-screen" "$BACKUP/tqq-lock-screen"

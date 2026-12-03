@@ -790,7 +790,7 @@ PanelWindow {
 
     Process {
         id: systemStatus
-        command: [root.systemHelper, "status"]
+        command: [Quickshell.env("HOME") + "/.local/bin/tqq-system-status"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try { root.systemState = JSON.parse(text); }

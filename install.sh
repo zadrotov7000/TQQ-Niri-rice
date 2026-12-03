@@ -37,6 +37,7 @@ for script in \
     "$ROOT/scripts/apply-terminal-blur" \
     "$ROOT/scripts/build-wallpaper-gallery" \
     "$ROOT/scripts/build-core" \
+    "$ROOT/scripts/build-system-status" \
     "$ROOT/scripts/tqq-avatar" \
     "$ROOT/scripts/tqq-layout" \
     "$ROOT/scripts/tqq-bar-settings" \
@@ -262,6 +263,11 @@ if [[ -e "$LOCAL_BIN/tqq-core" ]]; then
     cp -a "$LOCAL_BIN/tqq-core" "$BACKUP/local-bin/tqq-core"
 fi
 progress_run 82 "Building Rust core" bash "$ROOT/scripts/build-core" "$LOCAL_BIN/tqq-core"
+if [[ -e "$LOCAL_BIN/tqq-system-status" ]]; then
+    mkdir -p "$BACKUP/local-bin"
+    cp -a "$LOCAL_BIN/tqq-system-status" "$BACKUP/local-bin/tqq-system-status"
+fi
+bash "$ROOT/scripts/build-system-status" "$LOCAL_BIN/tqq-system-status"
 
 # Install only the launchers and helpers used by the current Quickshell setup.
 for script_name in \
