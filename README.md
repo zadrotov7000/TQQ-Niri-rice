@@ -121,6 +121,10 @@ These are the preferred shortcuts. The installer may choose alternatives for occ
 
 ## Updating
 
+Open Control Center → System → Rice Updater (below Power & Battery). Check for updates, then confirm **Update rice**. The updater uses your registered official Git checkout on `main`, refuses local Git changes or diverged history, and runs the installer with `--skip-deps`. Existing shipped configs are backed up (custom edits to those files may need to be restored manually). The update runs independently of the panel; reopen it to see the result. There is no background polling when the panel is closed. Installation output is saved in `~/.local/state/tqq-niri-rice/update.log` (or `$XDG_STATE_HOME`). If an update fails after pulling, check again to retry installation. For existing installations, use `git pull --ff-only` followed by `bash scripts/update-lockscreen` to add the updater, or run the full installer.
+
+Manual component updates:
+
 ```bash
 cd ~/TQQ-Niri-rice
 git pull --ff-only

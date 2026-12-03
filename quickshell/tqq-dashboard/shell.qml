@@ -55,6 +55,28 @@ PanelWindow {
     readonly property string systemHelper: Quickshell.env("HOME") + "/.local/bin/tqq-system"
     readonly property bool systemBusy: systemAction.running || wifiConnect.running
 
+    readonly property string riceUpdater: Quickshell.env("HOME") + "/.local/bin/tqq-rice-updater"
+    property string riceUpdateState: "idle"
+    property string riceUpdateMessage: "Check GitHub for updates."
+    readonly property bool riceUpdateBusy: riceUpdateState === "checking" || riceUpdateState === "updating"
+
+    function readRiceUpdate(action) {
+        if (riceUpdateProcess.running) return;
+        riceUpdateProcess.command = [riceUpdater, action];
+        if (action === "check") {
+            riceUpdateState = "checking";
+            riceUpdateMessage = "Checking GitHub…";
+        }
+        riceUpdateProcess.running = true;
+    }
+
+    function startRiceUpdate() {
+        if (riceUpdateBusy || riceUpdateProcess.running || riceUpdateState !== "available") return;
+        riceUpdateState = "updating";
+        riceUpdateMessage = "Updating rice…";
+        Quickshell.execDetached([riceUpdater, "update"]);
+    }
+
     function reloadSystem(rescan) {
         if (rescan) requestRescan = true;
         if (!systemStatus.running && !systemBusy && !wifiScan.running)
@@ -127,7 +149,10 @@ PanelWindow {
 
     function switchTab(index) {
         activeTab = index;
-        if (index === 1) reloadSystem(true);
+        if (index === 1) {
+            reloadSystem(true);
+            readRiceUpdate("status");
+        }
         if (index === 2 && !wallRead.running) wallRead.running = true;
         if (index === 3 && !barRead.running && !barSave.running) {
             barStatus = "Choose which modules to show.";
@@ -673,6 +698,35 @@ PanelWindow {
         onTriggered: root.reloadSystem(false)
     }
 
+    Timer {
+        interval: 1800
+        running: root.activeTab === 1 && root.riceUpdateBusy && !riceUpdateProcess.running
+        repeat: true
+        onTriggered: root.readRiceUpdate("status")
+    }
+
+    Process {
+        id: riceUpdateProcess
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const result = JSON.parse(text);
+                    root.riceUpdateState = result.state;
+                    root.riceUpdateMessage = result.message;
+                } catch (error) {
+                    root.riceUpdateState = "error";
+                    root.riceUpdateMessage = "Updater unavailable. Run the installer.";
+                }
+            }
+        }
+        onExited: function(code, status) {
+            if (code !== 0 && root.riceUpdateBusy) {
+                root.riceUpdateState = "error";
+                root.riceUpdateMessage = "Updater failed. Check again.";
+            }
+        }
+    }
+
     Process {
         id: systemStatus
         command: [root.systemHelper, "status"]
@@ -746,6 +800,20 @@ PanelWindow {
             root.reloadSystem(true);
             root.refresh();
         }
+    }
+
+    TqqDialog {
+        id: riceUpdateConfirm
+        title: "Update TQQ Rice?"
+        modal: true
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        contentItem: Text {
+            text: "The installer will back up existing configs and replace shipped TQQ files. Local custom edits may need to be restored from backup. No system packages will be installed."
+            color: root.fg
+            wrapMode: Text.WordWrap
+            width: 290
+        }
+        onAccepted: root.startRiceUpdate()
     }
 
     TqqDialog {
@@ -1578,6 +1646,38 @@ PanelWindow {
                                 color: root.muted
                                 font.pixelSize: 11
                                 wrapMode: Text.Wrap
+                            }
+
+                            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Qt.alpha(root.accent, 0.2) }
+                            Text { text: "RICE UPDATER"; color: root.accent; font.bold: true; font.pixelSize: 12 }
+                            Text {
+                                Layout.fillWidth: true
+                                text: root.riceUpdateMessage
+                                textFormat: Text.PlainText
+                                color: root.riceUpdateState === "available" || root.riceUpdateState === "updated" ? root.accent : root.muted
+                                font.pixelSize: 11
+                                wrapMode: Text.Wrap
+                            }
+                            TqqButton {
+                                Layout.fillWidth: true
+                                implicitHeight: 32
+                                text: root.riceUpdateState === "checking" ? "Checking…" : "Check for updates"
+                                enabled: !root.riceUpdateBusy && !riceUpdateProcess.running
+                                onClicked: root.readRiceUpdate("check")
+                            }
+                            TqqButton {
+                                Layout.fillWidth: true
+                                implicitHeight: 32
+                                text: root.riceUpdateState === "updating" ? "Updating…" : "Update rice"
+                                enabled: root.riceUpdateState === "available" && !riceUpdateProcess.running
+                                onClicked: riceUpdateConfirm.open()
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: "Backs up existing configs. No system package changes."
+                                color: root.muted
+                                font.pixelSize: 10
+                                wrapMode: Text.WordWrap
                             }
                         }
                     }

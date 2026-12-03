@@ -60,7 +60,7 @@ for script in \
 done
 
 # Compile Python helpers in memory so syntax checks do not leave __pycache__ files.
-python3 - "$ROOT/scripts/integrate-niri.py" "$ROOT/scripts/tqq-system" "$ROOT/scripts/tqq-wallpapers" <<'PYCHECK'
+python3 - "$ROOT/scripts/integrate-niri.py" "$ROOT/scripts/tqq-system" "$ROOT/scripts/tqq-wallpapers" "$ROOT/scripts/tqq-rice-updater" <<'PYCHECK'
 from pathlib import Path
 import sys
 
@@ -260,7 +260,7 @@ progress_run 82 "Building Rust core" bash "$ROOT/scripts/build-core" "$LOCAL_BIN
 # Install only the launchers and helpers used by the current Quickshell setup.
 for script_name in \
     select-wallpaper tqq-refresh-rice tqq-dashboard tqq-launcher tqq-wifi tqq-switcher \
-    tqq-region tqq-lock-screen tqq-avatar tqq-wallpapers tqq-system tqq-layout tqq-bar-settings tqq-bar-stats configure-fastfetch-autostart \
+    tqq-region tqq-lock-screen tqq-avatar tqq-wallpapers tqq-system tqq-rice-updater tqq-layout tqq-bar-settings tqq-bar-stats configure-fastfetch-autostart \
     check-dependencies install-dependencies install-icon-fonts restore-niri-default; do
     source_file="$ROOT/scripts/$script_name"
     if [[ ! -f "$source_file" ]]; then
@@ -372,6 +372,12 @@ if [[ -s "$STATE_FILE" ]]; then
     if ! progress_run 99 "Applying desktop colors" "$LOCAL_BIN/tqq-refresh-rice" --startup; then
         echo "Warning: palette could not be applied. Check Matugen." >&2
     fi
+fi
+
+# Record the checkout and installed commit only after successful installation.
+if command -v git >/dev/null 2>&1 && [[ "$(git -C "$ROOT" rev-parse --show-toplevel 2>/dev/null || true)" == "$ROOT" ]]; then
+    printf '%s\n' "$ROOT" > "$STATE_HOME/tqq-niri-rice/update-source"
+    git -C "$ROOT" rev-parse HEAD > "$STATE_HOME/tqq-niri-rice/installed-revision"
 fi
 
 progress_mark 100 "Installation complete"
