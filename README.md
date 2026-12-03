@@ -83,6 +83,7 @@ Search installed applications using the launcher, and customize the bar's right-
 - **Terminal themes** — matching Kitty and Ghostty themes with optional native Niri Xray background blur. Kitty supports fast startup via a prewarmed hidden instance when available.
 - **Rust runtime core** — telemetry, keyboard layout events, bar settings and avatar helpers.
 - **Fastfetch & Dunst** — compact system information and lightweight notifications.
+- **Starship prompt** — a minimal two-line username/hostname and clock with Matugen-aware ANSI colors.
 
 The previous Waybar configuration remains available as a fallback. TQQ aims to keep resource usage low, but performance depends on your hardware and configuration.
 
@@ -100,7 +101,7 @@ The installer checks dependencies and offers to install missing ones. It backs u
 
 Use `./install.sh --install-deps` to explicitly install dependencies or `./install.sh --skip-deps` to skip dependency installation.
 
-Core dependencies include Niri, Quickshell (with PAM and QtQuick.Effects), Matugen, Rust/Cargo, GTK4 and GTK4 Layer Shell, Dunst, NetworkManager, PipeWire/WirePlumber, brightnessctl and playerctl. See the [detailed setup guide](docs/legacy-setup.md#dependencies) for additional requirements.
+Core dependencies include Niri, Quickshell (with PAM and QtQuick.Effects), Matugen, Starship, Rust/Cargo, GTK4 and GTK4 Layer Shell, Dunst, NetworkManager, PipeWire/WirePlumber, brightnessctl and playerctl. See the [detailed setup guide](docs/legacy-setup.md#dependencies) for additional requirements.
 
 ## Keybindings
 
@@ -133,11 +134,14 @@ Run only the updater for the component you want to refresh:
 | Wallpaper gallery | `bash scripts/update-wallpaper-gallery` |
 | Lock screen and Control Center | `./scripts/update-lockscreen` |
 | Kitty/Ghostty themes | `./scripts/setup-terminal-themes --all` |
+| Starship prompt | `bash scripts/setup-starship` |
 | Terminal selection and fast startup | `bash scripts/apply-terminal-bind --auto` |
 | Native terminal blur | `bash scripts/apply-terminal-blur` |
 | Optional window effects | `./scripts/apply-windowfx` |
 
 Native terminal blur requires a compatible Niri build and blurs the wallpaper rather than other application windows.
+
+The Starship setup installs the TQQ prompt in `~/.config/starship.toml` (or `$XDG_CONFIG_HOME`), backs up existing files before changing them, and initializes Starship once in the default Bash or Zsh startup file. It respects symlink-managed files and a custom `STARSHIP_CONFIG`. ANSI colors follow the active terminal palette. Starship is installed by the dependency installer when available in enabled repositories; no external repositories are enabled automatically.
 
 ### Fast Kitty startup
 
