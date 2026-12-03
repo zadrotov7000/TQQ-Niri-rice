@@ -143,6 +143,12 @@ def main() -> int:
         "",
         text,
     )
+    # Remove the focused terminal updater's startup block before rebuilding.
+    text = re.sub(
+        r"(?ms)^// BEGIN TQQ TERMINAL STARTUP\n.*?^// END TQQ TERMINAL STARTUP[ \t]*(?:\n|$)",
+        "",
+        text,
+    )
     # Remove only previously generated TQQ blocks. Every user setting and bind stays intact.
     text = re.sub(
         r"(?ms)^// BEGIN TQQ LAUNCHER WINDOW RULE\n.*?^// END TQQ LAUNCHER WINDOW RULE[ \t]*(?:\n|$)",
@@ -363,7 +369,9 @@ def main() -> int:
     else:
         text = text.rstrip() + "\n\nbinds {" + managed_binds + "}\n"
 
-    startup_entries = []
+    startup_entries = [
+        f'spawn-at-startup {json.dumps(str(local_bin / "tqq-terminal"), ensure_ascii=False)} "--tqq-prewarm"'
+    ]
     startup_apps = ["dunst"]
     if shutil.which("blueman-applet"):
         startup_apps.append("blueman-applet")
