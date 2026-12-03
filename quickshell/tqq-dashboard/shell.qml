@@ -1683,9 +1683,9 @@ PanelWindow {
                             Text {
                                 font.family: "Manrope"
                                 Layout.fillWidth: true
-                                text: root.riceUpdateMessage
+                                text: (root.riceUpdateState === "error" ? "Error: " : "") + root.riceUpdateMessage
                                 textFormat: Text.PlainText
-                                color: root.riceUpdateState === "available" || root.riceUpdateState === "updated" ? root.accent : root.muted
+                                color: root.riceUpdateState === "available" || root.riceUpdateState === "updated" || root.riceUpdateState === "error" ? root.accent : root.muted
                                 font.pixelSize: 11
                                 wrapMode: Text.Wrap
                             }
