@@ -14,9 +14,16 @@ case "$requested" in
     *) echo "Usage: $0 [--auto|--kitty|--ghostty]" >&2; exit 2 ;;
 esac
 
+terminal_available() {
+    if [[ "$1" == kitty && -x "$HOME/.local/kitty.app/bin/kitty" ]]; then
+        return 0
+    fi
+    command -v "$1" >/dev/null 2>&1
+}
+
 available=()
 for terminal in kitty ghostty; do
-    if command -v "$terminal" >/dev/null 2>&1; then
+    if terminal_available "$terminal"; then
         available+=("$terminal")
     fi
 done
@@ -28,7 +35,7 @@ fi
 choice=""
 if [[ "$requested" != --auto ]]; then
     choice="${requested#--}"
-    if ! command -v "$choice" >/dev/null 2>&1; then
+    if ! terminal_available "$choice"; then
         echo "Selected terminal is not installed: $choice" >&2
         exit 1
     fi
@@ -39,7 +46,7 @@ else
     fi
     if (("${#available[@]}" == 1)); then
         choice="${available[0]}"
-    elif [[ "$previous" == kitty || "$previous" == ghostty ]] && command -v "$previous" >/dev/null 2>&1; then
+    elif [[ "$previous" == kitty || "$previous" == ghostty ]] && terminal_available "$previous"; then
         choice="$previous"
         echo "Keeping existing default terminal: $choice"
     elif [[ -t 0 ]]; then
