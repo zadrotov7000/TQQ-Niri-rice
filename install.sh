@@ -31,7 +31,6 @@ for script in \
     "$ROOT/scripts/setup-default-terminal" \
     "$ROOT/scripts/apply-terminal-bind" \
     "$ROOT/scripts/tqq-terminal" \
-    "$ROOT/scripts/tqq-system-updater" \
     "$ROOT/scripts/restore-niri-default" \
     "$ROOT/scripts/apply-windowfx" \
     "$ROOT/scripts/apply-stationary-wallpaper" \
@@ -62,7 +61,7 @@ for script in \
 done
 
 # Compile Python helpers in memory so syntax checks do not leave __pycache__ files.
-python3 - "$ROOT/scripts/integrate-niri.py" "$ROOT/scripts/tqq-system" "$ROOT/scripts/tqq-wallpapers" "$ROOT/scripts/tqq-rice-updater" <<'PYCHECK'
+python3 - "$ROOT/scripts/integrate-niri.py" "$ROOT/scripts/tqq-system" "$ROOT/scripts/tqq-wallpapers" "$ROOT/scripts/tqq-rice-updater" "$ROOT/scripts/tqq-system-updater" <<'PYCHECK'
 from pathlib import Path
 import sys
 

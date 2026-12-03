@@ -63,6 +63,10 @@ PanelWindow {
     readonly property string systemUpdater: Quickshell.env("HOME") + "/.local/bin/tqq-system-updater"
     property string packageUpdateState: "idle"
     property string packageUpdateMessage: "Check for system updates."
+    property int packageUpdateProgress: -1
+    property var packageUpdateList: []
+    property string packageUpdateLog: ""
+    property double packageUpdateStarted: 0
 
     function readPackageUpdate() {
         if (!packageUpdateProcess.running) packageUpdateProcess.running = true;
@@ -70,8 +74,11 @@ PanelWindow {
 
     function launchPackageUpdate(action) {
         if (root.packageUpdateState === "busy" || root.packageUpdateState === "unsupported" || root.riceUpdateBusy) return;
-        root.closePanel();
-        Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/tqq-terminal", "-e", systemUpdater, action]);
+        root.packageUpdateStarted = Date.now();
+        root.packageUpdateState = "busy";
+        root.packageUpdateMessage = action === "check" ? "Checking updates…" : "Preparing updates…";
+        root.packageUpdateProgress = -1;
+        Quickshell.execDetached([systemUpdater, action]);
     }
 
     function readRiceUpdate(action) {
@@ -728,7 +735,7 @@ PanelWindow {
     Timer {
         interval: 3000
         repeat: true
-        running: root.activeTab === 1 && root.packageUpdateState === "busy"
+        running: root.activeTab === 1
         onTriggered: root.readPackageUpdate()
     }
 
@@ -737,14 +744,18 @@ PanelWindow {
         command: [root.systemUpdater, "status"]
         stdout: StdioCollector {
             onStreamFinished: {
-                const lines = text.trim().split("\n");
-                if (lines.length < 2) {
+                try {
+                    const result = JSON.parse(text);
+                    if (Date.now() - root.packageUpdateStarted < 2500 && result.state !== "busy") return;
+                    root.packageUpdateState = result.state;
+                    root.packageUpdateMessage = result.message;
+                    root.packageUpdateProgress = result.progress;
+                    root.packageUpdateList = result.packages || [];
+                    root.packageUpdateLog = result.log || "";
+                } catch (error) {
                     root.packageUpdateState = "unsupported";
                     root.packageUpdateMessage = "System updater unavailable. Run the installer.";
-                    return;
                 }
-                root.packageUpdateState = lines[0];
-                root.packageUpdateMessage = lines.slice(1).join(" ");
             }
         }
         onExited: function(code, status) {
@@ -849,6 +860,55 @@ PanelWindow {
             root.controlStatus = code === 0 ? "Wi-Fi connected." : "Connection failed. Check the password or saved profile.";
             root.reloadSystem(true);
             root.refresh();
+        }
+    }
+
+    TqqDialog {
+        id: systemUpdateConfirm
+        title: "Install system updates?"
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        contentItem: ColumnLayout {
+            Text {
+                Layout.fillWidth: true
+                font.family: "Manrope"
+                text: "Review these updates. Additional dependencies may be installed. Keep the computer powered on until completion."
+                wrapMode: Text.Wrap
+                color: root.fg
+            }
+            ScrollView {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 160
+                clip: true
+                TextArea {
+                    readOnly: true
+                    color: root.fg
+                    font.family: "JetBrains Mono"
+                    font.pixelSize: 10
+                    textFormat: TextEdit.PlainText
+                    wrapMode: TextEdit.WrapAnywhere
+                    text: root.packageUpdateList.map(p => p.split(";").slice(0, 3).join("  ")).join("\n")
+                }
+            }
+        }
+        onAccepted: root.launchPackageUpdate("upgrade")
+    }
+
+    TqqDialog {
+        id: systemUpdateDetails
+        title: "System update details"
+        standardButtons: Dialog.Close
+        contentItem: ScrollView {
+            implicitHeight: 250
+            clip: true
+            TextArea {
+                readOnly: true
+                color: root.fg
+                font.family: "JetBrains Mono"
+                font.pixelSize: 10
+                textFormat: TextEdit.PlainText
+                wrapMode: TextEdit.WrapAnywhere
+                text: root.packageUpdateMessage + "\n\n" + root.packageUpdateList.map(p => p.split(";").slice(0, 3).join("  ")).join("\n") + "\n\n" + root.packageUpdateLog
+            }
         }
     }
 
@@ -1801,8 +1861,8 @@ PanelWindow {
                                     Layout.preferredWidth: 1
                                     implicitHeight: 32
                                     text: "Update system"
-                                    enabled: root.packageUpdateState !== "busy" && root.packageUpdateState !== "unsupported" && !root.riceUpdateBusy
-                                    onClicked: root.launchPackageUpdate("upgrade")
+                                    enabled: root.packageUpdateState === "available" && !root.riceUpdateBusy
+                                    onClicked: systemUpdateConfirm.open()
                                 }
                                 Text {
                                     Layout.fillWidth: true
@@ -1819,10 +1879,37 @@ PanelWindow {
                                     Layout.preferredWidth: 1
                                     Layout.alignment: Qt.AlignTop
                                     font.family: "Manrope"
-                                    text: "Native packages · Terminal confirmation"
+                                    text: "Native packages · Polkit"
                                     color: root.muted
                                     font.pixelSize: 10
                                     wrapMode: Text.Wrap
+                                }
+                                Item { Layout.fillWidth: true; Layout.preferredWidth: 1 }
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    spacing: 4
+                                    ProgressBar {
+                                        visible: root.packageUpdateState === "busy"
+                                        Layout.fillWidth: true
+                                        from: 0
+                                        to: 100
+                                        value: Math.max(0, root.packageUpdateProgress)
+                                        indeterminate: root.packageUpdateProgress < 0
+                                    }
+                                    Text {
+                                        visible: root.packageUpdateState === "busy" && root.packageUpdateProgress >= 0
+                                        font.family: "Manrope"
+                                        font.pixelSize: 10
+                                        color: root.accent
+                                        text: root.packageUpdateProgress + "%"
+                                    }
+                                    TqqButton {
+                                        Layout.fillWidth: true
+                                        implicitHeight: 28
+                                        text: "Details"
+                                        onClicked: systemUpdateDetails.open()
+                                    }
                                 }
                             }
                         }

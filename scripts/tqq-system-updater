@@ -1,172 +1,240 @@
-#!/usr/bin/env bash
-# Interactive native package updates, separate from the rice installer.
-set -euo pipefail
-export PATH="$HOME/.local/bin:$PATH"
-state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/tqq-niri-rice"
-status_file="$state_dir/system-update-status"
-mkdir -p "$state_dir"
-action="${1:-status}"
-backend=""
-# Prefer the native manager based on the distribution, not incidental tools.
-ID=""
-ID_LIKE=""
-if [[ -r /etc/os-release ]]; then
-    . /etc/os-release
-fi
-case " $ID $ID_LIKE " in
-    *" debian "*|*" ubuntu "*) backend=apt ;;
-    *" arch "*|*" archlinux "*|*" cachyos "*|*" manjaro "*) backend=pacman ;;
-    *" opensuse "*|*" opensuse-tumbleweed "*|*" opensuse-leap "*|*" suse "*) backend=zypper ;;
-    *" fedora "*|*" rhel "*|*" centos "*) backend=dnf ;;
-esac
-if [[ -z "$backend" ]]; then
-    if command -v apt-get >/dev/null; then backend=apt
-    elif command -v pacman >/dev/null; then backend=pacman
-    elif command -v zypper >/dev/null; then backend=zypper
-    elif command -v dnf5 >/dev/null || command -v dnf >/dev/null; then backend=dnf
-    fi
-fi
-# Do not apply conventional package transactions to image-based Fedora systems.
-if [[ -e /run/ostree-booted ]]; then backend=""; fi
-dnf_cmd=dnf
-if command -v dnf5 >/dev/null; then dnf_cmd=dnf5; fi
-supported() {
-    command -v sudo >/dev/null && command -v flock >/dev/null || return 1
-    case "$backend" in
-        apt) command -v apt-get >/dev/null ;;
-        pacman) command -v pacman >/dev/null ;;
-        dnf) command -v "$dnf_cmd" >/dev/null ;;
-        zypper) command -v zypper >/dev/null ;;
-        *) return 1 ;;
-    esac
-}
-publish() {
-    local temporary
-    temporary="$(mktemp "$state_dir/.system-update.XXXXXX")"
-    printf '%s\n%s\n' "$1" "$2" > "$temporary"
-    mv -f -- "$temporary" "$status_file"
-}
-if ! supported; then
-    printf 'unsupported\nNo supported native package manager (APT, Pacman, DNF or Zypper) with sudo and flock.\n'
-    exit 0
-fi
-exec 9>"$state_dir/system-update.lock"
-if [[ "$action" == status ]]; then
-    if flock -n 9; then
-        if [[ -r "$status_file" ]]; then
-            read -r previous < "$status_file" || true
-            if [[ "$previous" == busy ]]; then
-                publish error "Previous operation interrupted. Check again."
-            fi
-            cat "$status_file"
-        else
-            printf 'idle\nCheck system updates (%s).\n' "$backend"
-        fi
-    else
-        printf 'busy\nSystem update terminal is active.\n'
-    fi
-    exit 0
-fi
-case "$action" in check|upgrade) ;; *) exit 2 ;; esac
-if [[ $EUID -eq 0 || ! -t 0 || ! -t 1 ]]; then
-    echo "Run this helper in your normal user's interactive terminal." >&2
-    exit 1
-fi
-if ! flock -n 9; then
-    echo "Another System Updater operation is active."
-    read -r -p "Press Enter to close." || true
-    exit 1
-fi
-publish busy "System update terminal is active."
-finished=0
-cleanup() {
-    local rc=$?
-    if (( ! finished )); then
-        publish error "Update interrupted or failed. Review terminal output and check again." || true
-    fi
-    flock -u 9 || true
-    printf '\n'
-    read -r -p "Press Enter to close this window." || true
-    return "$rc"
-}
-trap cleanup EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
-echo "TQQ System Updater · $backend"
-echo "Keep the laptop powered on until the package manager finishes."
-check_packages() {
-    local rc=0 plan count
-    case "$backend" in
-        apt)
-            sudo apt-get -o APT::Update::Error-Mode=any update || return
-            plan="$(LC_ALL=C apt-get -s --with-new-pkgs --no-remove upgrade)" || return
-            printf '%s\n' "$plan"
-            count="$(awk '/^Inst / {n++} END {print n+0}' <<< "$plan")"
-            if (( count > 0 )); then publish available "$count package(s) ready for APT upgrade."
-            else publish current "No packages ready for APT upgrade."; fi
-            ;;
-        pacman)
-            if ! command -v checkupdates >/dev/null; then
-                publish error "Install pacman-contrib for update checks, or use Update system."
-                return 0
-            fi
-            plan="$(LC_ALL=C checkupdates)" || rc=$?
-            case "$rc" in
-                0) printf '%s\n' "$plan"; count="$(awk 'NF {n++} END {print n+0}' <<< "$plan")"; publish available "$count Pacman update(s) available." ;;
-                2) publish current "No Pacman updates available." ;;
-                *) return "$rc" ;;
-            esac
-            ;;
-        dnf)
-            local check_cmd=check-update
-            if [[ "$dnf_cmd" == dnf5 ]]; then check_cmd=check-upgrade; fi
-            sudo "$dnf_cmd" --refresh "$check_cmd" || rc=$?
-            case "$rc" in
-                0) publish current "No DNF updates available." ;;
-                100) publish available "DNF updates available. Review the terminal list." ;;
-                *) return "$rc" ;;
-            esac
-            ;;
-        zypper)
-            sudo zypper refresh || return
-            plan="$(LC_ALL=C zypper --no-refresh list-updates)" || return
-            printf '%s\n' "$plan"
-            count="$(awk -F '|' 'NF >= 5 && $1 ~ /^[[:space:]]*v[[:space:]]*$/ {n++} END {print n+0}' <<< "$plan")"
-            if (( count > 0 )); then publish available "$count Zypper update(s) available."
-            else publish current "No listed Zypper package updates."; fi
-            ;;
-    esac
-}
-if [[ "$action" == check ]]; then
-    check_packages
-else
-    echo "Review the proposed transaction before confirming."
-    read -r -p "Start native package update? [y/N] " answer
-    case "$answer" in y|Y|yes|YES) ;; *) publish idle "Update cancelled."; finished=1; exit 0 ;; esac
-    case "$backend" in
-        apt)
-            sudo apt-get -o APT::Update::Error-Mode=any update
-            sudo apt-get --with-new-pkgs --no-remove upgrade
-            ;;
-        pacman)
-            echo "Review your distribution's upgrade notices first. Never perform a partial upgrade."
-            sudo pacman -Syu
-            ;;
-        dnf)
-            sudo "$dnf_cmd" --refresh upgrade
-            ;;
-        zypper)
-            case "$ID" in
-                opensuse-tumbleweed|opensuse-slowroll) sudo zypper dup ;;
-                *) sudo zypper update ;;
-            esac
-            ;;
-    esac
-    if [[ -e /run/reboot-required ]]; then
-        publish current "Update command finished. Restart recommended."
-    else
-        publish idle "Update command finished. Check again to verify."
-    fi
-fi
-finished=1
-cat "$status_file"
+#!/usr/bin/python3
+"""On-demand graphical updater. PackageKit owns all privileged operations."""
+import ctypes
+import ctypes.util
+import fcntl
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "tqq-niri-rice"
+RESULT = STATE / "system-update.json"
+LOG = STATE / "system-update.log"
+SERVICE = "org.freedesktop.PackageKit"
+TX = SERVICE + ".Transaction"
+TRUSTED, SIMULATE, NONE = 2, 4, 2
+
+def data(state="idle", message="Check for system updates.", progress=-1, packages=None):
+    return dict(state=state, message=message, progress=progress, packages=packages or [])
+
+def saved():
+    try:
+        value = json.loads(RESULT.read_text())
+        if isinstance(value, dict) and "state" in value:
+            return value
+    except (OSError, ValueError):
+        pass
+    return data()
+
+def publish(value):
+    with tempfile.NamedTemporaryFile(mode="w", dir=STATE, delete=False) as out:
+        json.dump(value, out)
+        temporary = out.name
+    os.replace(temporary, RESULT)
+    return value
+
+def output(value):
+    try:
+        value = dict(value, log=LOG.read_text(errors="replace")[-16000:])
+    except OSError:
+        value = dict(value, log="")
+    print(json.dumps(value))
+
+def unsupported():
+    try:
+        release = os.freedesktop_os_release()
+    except OSError:
+        release = {}
+    distro = set((release.get("ID", "") + " " + release.get("ID_LIKE", "")).split())
+    if Path("/run/ostree-booted").exists() or Path("/run/booted-system").exists():
+        return "Image-based system: native updater required."
+    if distro & {"arch", "archlinux", "cachyos", "endeavouros", "manjaro", "opensuse-tumbleweed", "opensuse-slowroll"}:
+        return "Rolling release: full native upgrade support pending."
+    if not shutil.which("pkcon"):
+        return "Install PackageKit and a graphical Polkit agent."
+    try:
+        import dbus
+        from gi.repository import GLib
+    except ImportError:
+        return "Install Python D-Bus and GObject bindings."
+    return ""
+
+def notify(message):
+    try:
+        subprocess.run(["notify-send", "TQQ System Updater", message], timeout=5,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+def agent():
+    # An existing session agent keeps its registration; no policy overrides.
+    for path in [
+        "/usr/libexec/polkit-mate-authentication-agent-1",
+        "/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1",
+        "/usr/libexec/polkit-gnome-authentication-agent-1",
+        "/usr/libexec/polkit-kde-authentication-agent-1",
+        "/usr/lib/polkit-kde-authentication-agent-1",
+        "/usr/bin/lxqt-policykit-agent",
+        "/usr/lib/xfce-polkit/xfce-polkit",
+    ]:
+        if os.access(path, os.X_OK):
+            if subprocess.run(["pgrep", "-u", str(os.getuid()), "-f", "^" + path + "($| )"],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
+                subprocess.Popen([path], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL, start_new_session=True)
+                time.sleep(0.7)
+            return
+
+class Client:
+    def __init__(self):
+        import dbus
+        from dbus.mainloop.glib import DBusGMainLoop
+        from gi.repository import GLib
+        DBusGMainLoop(set_as_default=True)
+        self.dbus, self.glib = dbus, GLib
+        self.bus = dbus.SystemBus()
+        self.manager = dbus.Interface(self.bus.get_object(SERVICE, "/org/freedesktop/PackageKit"), SERVICE)
+        self.lib = ctypes.CDLL(ctypes.util.find_library("packagekit-glib2") or "libpackagekit-glib2.so.18")
+        self.info = self.lib.pk_info_enum_to_string
+        self.info.argtypes = [ctypes.c_uint]
+        self.info.restype = ctypes.c_char_p
+
+    def transaction(self, method, args, title, packages):
+        dbus, glib = self.dbus, self.glib
+        path = self.manager.CreateTransaction()
+        tx = dbus.Interface(self.bus.get_object(SERVICE, path), TX)
+        loop = glib.MainLoop()
+        rows, errors, result, signals = {}, [], [], []
+        current = data("busy", title, -1, packages)
+        publish(current)
+        def record(info, package_id, summary):
+            key = str(package_id)
+            kind = (self.info(int(info)) or b"unknown").decode()
+            rows[key] = kind
+            with LOG.open("a") as out:
+                print(kind, key, str(summary), file=out)
+        def batch(items):
+            for item in items:
+                record(item[0], item[-2], item[-1])
+        def error(code, details):
+            errors.append(str(details))
+        def finished(code, runtime):
+            result.append(int(code))
+            loop.quit()
+        def destroyed():
+            if not result:
+                errors.append("PackageKit transaction disappeared.")
+                result.append(0)
+            loop.quit()
+        def properties(interface, changed, invalidated):
+            if interface == TX and "Percentage" in changed:
+                p = int(changed["Percentage"])
+                current["progress"] = p if 0 <= p <= 100 else -1
+                publish(current)
+        for name, callback in [("Package", record), ("Packages", batch), ("ErrorCode", error),
+                               ("Finished", finished), ("Destroy", destroyed)]:
+            signals.append(self.bus.add_signal_receiver(callback, signal_name=name,
+                           dbus_interface=TX, path=path, bus_name=SERVICE))
+        signals.append(self.bus.add_signal_receiver(properties, signal_name="PropertiesChanged",
+                       dbus_interface="org.freedesktop.DBus.Properties", path=path, bus_name=SERVICE))
+        def owner_changed(name, old, new):
+            if old and not new:
+                destroyed()
+        signals.append(self.bus.add_signal_receiver(owner_changed, signal_name="NameOwnerChanged",
+                       dbus_interface="org.freedesktop.DBus", arg0=SERVICE))
+        try:
+            # Old and new PackageKit versions differ in the SetHints signature.
+            try:
+                tx.SetHints(dbus.Array(["interactive=true", "background=false"], signature="s"))
+            except dbus.DBusException:
+                try:
+                    tx.SetHints(dbus.Dictionary({"interactive": dbus.Boolean(True),
+                                                "background": dbus.Boolean(False)}, signature="sv"))
+                except dbus.DBusException:
+                    pass
+            def method_error(exc):
+                errors.append(str(exc))
+                result.append(0)
+                loop.quit()
+            getattr(tx, method)(*args, reply_handler=lambda *a: None, error_handler=method_error, timeout=120)
+            if not result:
+                loop.run()
+            if result != [1] or errors:
+                raise RuntimeError("; ".join(errors) or "PackageKit transaction failed (exit %s)." % result)
+            return rows
+        finally:
+            for signal in signals:
+                signal.remove()
+
+    def updates(self, packages):
+        rows = self.transaction("GetUpdates", [self.dbus.UInt64(NONE)], "Reading available updates…", packages)
+        return sorted(k for k, kind in rows.items()
+                      if kind not in {"blocked", "remove", "obsolete", "downgrade", "install", "unknown", "installed"})
+
+    def run(self, action, previous):
+        dbus = self.dbus
+        if action == "check":
+            self.transaction("RefreshCache", [dbus.Boolean(False)], "Refreshing package metadata…", [])
+            packages = self.updates([])
+            return data("available" if packages else "current",
+                        f"{len(packages)} package(s) available." if packages else "No installable updates reported.",
+                        -1, packages)
+        packages = self.updates(previous.get("packages", []))
+        if not packages:
+            return data("current", "No installable updates reported.")
+        if previous.get("state") != "available" or packages != previous.get("packages", []):
+            return data("available", "Update list changed. Review and confirm again.", -1, packages)
+        args = dbus.Array(packages, signature="s")
+        plan = self.transaction("UpdatePackages", [dbus.UInt64(TRUSTED | SIMULATE), args],
+                                "Checking proposed transaction…", packages)
+        if any(kind in {"remove", "obsolete", "downgrade", "untrusted"} for kind in plan.values()):
+            raise RuntimeError("Transaction proposes removals, replacements, downgrades or untrusted packages. Review with your native package manager.")
+        self.transaction("UpdatePackages", [dbus.UInt64(TRUSTED), args], "Installing updates…", packages)
+        message = "Updates installed. Check again to verify."
+        if Path("/run/reboot-required").exists():
+            message = "Updates installed. Restart recommended."
+        return data("updated", message, 100)
+
+def main():
+    action = sys.argv[1] if len(sys.argv) == 2 else "status"
+    if action not in {"status", "check", "upgrade"} or os.geteuid() == 0:
+        return 2
+    STATE.mkdir(parents=True, exist_ok=True)
+    reason = unsupported()
+    if reason:
+        output(data("unsupported", reason))
+        return 0
+    with (STATE / "system-update.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            output(saved())
+            return 0
+        previous = saved()
+        if action == "status":
+            if previous.get("state") == "busy":
+                previous = publish(data("error", "Previous operation interrupted. Check again."))
+            output(previous)
+            return 0
+        publish(data("busy", "Connecting to PackageKit…", -1, previous.get("packages", [])))
+        LOG.write_text("")
+        try:
+            agent()
+            result = Client().run(action, previous)
+        except Exception as exc:
+            with LOG.open("a") as out:
+                print(str(exc), file=out)
+            result = data("error", str(exc)[:240] or "PackageKit failed. See details.")
+        publish(result)
+        if action == "upgrade" or result["state"] == "error":
+            notify(result["message"])
+        output(result)
+    return 0 if result["state"] != "error" else 1
+
+if __name__ == "__main__":
+    sys.exit(main())

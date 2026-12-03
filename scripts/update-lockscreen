@@ -13,7 +13,7 @@ chmod 700 "$BACKUP"
 
 bash -n "$ROOT/scripts/tqq-lock-screen"
 bash -n "$ROOT/scripts/tqq-avatar"
-bash -n "$ROOT/scripts/tqq-system-updater"
+python3 -c 'import sys; compile(open(sys.argv[1]).read(), sys.argv[1], "exec")' "$ROOT/scripts/tqq-system-updater"
 python3 -c 'import sys; compile(open(sys.argv[1]).read(), sys.argv[1], "exec")' "$ROOT/scripts/tqq-rice-updater"
 stage="$(mktemp -d "$STATE_HOME/core-build.XXXXXX")"
 trap 'rm -rf -- "$stage"' EXIT

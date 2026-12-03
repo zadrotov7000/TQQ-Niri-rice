@@ -26,6 +26,17 @@ if command -v fc-list >/dev/null 2>&1; then
     fi
 fi
 
+# Graphical updater dependencies for supported distribution installers.
+if [[ -r /etc/os-release ]]; then
+    . /etc/os-release
+    case "${ID:-}" in
+        debian|ubuntu|linuxmint|pop|fedora)
+            command -v pkcon >/dev/null 2>&1 || missing+=("PackageKit (pkcon)")
+            /usr/bin/python3 -c 'import dbus; from gi.repository import GLib' 2>/dev/null || missing+=("Python D-Bus and GObject bindings")
+            ;;
+    esac
+fi
+
 # Power profiles are optional on unsupported hardware or conflicting services.
 if ! command -v powerprofilesctl >/dev/null 2>&1; then
     echo "Optional power profile support missing: powerprofilesctl (power-profiles-daemon)."
