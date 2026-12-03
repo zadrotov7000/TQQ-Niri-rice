@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Win+Enter uses the selected terminal. Niri can also prewarm a hidden Kitty.
+# Win+Enter uses the selected terminal. Shared Kitty is opt-in because a
+# long-lived renderer can exhibit recurring corrupted glyphs on some systems.
 config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
 choice_file="$config_home/tqq-niri-rice/default-terminal"
+fast_file="$config_home/tqq-niri-rice/kitty-fast-start"
+fast=0
+if [[ -f "$fast_file" ]]; then fast=1; fi
 choice=""
 if [[ -r "$choice_file" ]]; then
     IFS= read -r choice < "$choice_file" || true
@@ -35,6 +39,9 @@ for candidate in "$choice" kitty ghostty; do
 done
 
 if ((prewarm)); then
+    # Keep the existing Niri startup hook compatible, but do not start a GPU
+    # process unless the user explicitly opted in.
+    ((fast)) || exit 0
     [[ "$selected" == kitty ]] || exit 0
     # Old distro packages may not support hidden mode. Never open a visible
     # terminal at login in that case. No downloads or upgrades at startup.
@@ -46,7 +53,13 @@ if ((prewarm)); then
 fi
 
 case "$selected" in
-    kitty) exec "$binary" --single-instance --instance-group=tqq "$@" ;;
+    kitty)
+        if ((fast)); then
+            exec "$binary" --single-instance --instance-group=tqq "$@"
+        fi
+        # A new renderer for each launch; never kill existing terminal sessions.
+        exec "$binary" "$@"
+        ;;
     ghostty) exec "$binary" "$@" ;;
 esac
 printf 'TQQ: neither Kitty nor Ghostty is installed.\n' >&2
