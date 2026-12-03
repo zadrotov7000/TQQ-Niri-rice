@@ -51,6 +51,7 @@ for script in \
     "$ROOT/scripts/update-language" \
     "$ROOT/scripts/update-bar" \
     "$ROOT/scripts/setup-fastfetch" \
+    "$ROOT/scripts/setup-starship" \
     "$ROOT/scripts/configure-fastfetch-autostart"; do
     if ! bash -n "$script"; then
         echo "Shell syntax validation failed: $script" >&2
@@ -359,6 +360,9 @@ if [[ ! -s "$STATE_FILE" ]]; then
 fi
 
 "$LOCAL_BIN/configure-fastfetch-autostart"
+if ! bash "$ROOT/scripts/setup-starship"; then
+    echo "Warning: Starship prompt setup skipped; TQQ desktop setup continues." >&2
+fi
 progress_mark 95 "Configuring desktop services"
 
 if [[ -s "$STATE_FILE" ]]; then
