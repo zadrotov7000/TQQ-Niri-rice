@@ -1,25 +1,53 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# A single stable command for the Win+Enter Niri binding.
+# Win+Enter uses the selected terminal. Niri can also prewarm a hidden Kitty.
 config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
 choice_file="$config_home/tqq-niri-rice/default-terminal"
 choice=""
 if [[ -r "$choice_file" ]]; then
     IFS= read -r choice < "$choice_file" || true
 fi
-case "$choice" in
-    kitty|ghostty)
-        if command -v "$choice" >/dev/null 2>&1; then
-            exec "$choice" "$@"
-        fi
-        ;;
-esac
-# Fall back gracefully if the preferred terminal was later uninstalled.
-for candidate in kitty ghostty; do
-    if command -v "$candidate" >/dev/null 2>&1; then
-        exec "$candidate" "$@"
+
+prewarm=0
+if [[ "${1:-}" == --tqq-prewarm ]]; then
+    prewarm=1
+    shift
+fi
+
+# Prefer the official per-user Kitty installation when present.
+terminal_path() {
+    if [[ "$1" == kitty && -x "$HOME/.local/kitty.app/bin/kitty" ]]; then
+        printf '%s\n' "$HOME/.local/kitty.app/bin/kitty"
+    else
+        command -v "$1"
+    fi
+}
+
+selected=""
+binary=""
+for candidate in "$choice" kitty ghostty; do
+    case "$candidate" in kitty|ghostty) ;; *) continue ;; esac
+    if binary="$(terminal_path "$candidate")"; then
+        selected="$candidate"
+        break
     fi
 done
+
+if ((prewarm)); then
+    [[ "$selected" == kitty ]] || exit 0
+    # Old distro packages may not support hidden mode. Never open a visible
+    # terminal at login in that case. No downloads or upgrades at startup.
+    help_text="$("$binary" --help 2>/dev/null)" || exit 0
+    if grep -A 8 -e '^[[:space:]]*--start-as' <<< "$help_text" | grep -Eq '(^|[^[:alnum:]_-])hidden([^[:alnum:]_-]|$)'; then
+        exec "$binary" --single-instance --instance-group=tqq --start-as=hidden
+    fi
+    exit 0
+fi
+
+case "$selected" in
+    kitty) exec "$binary" --single-instance --instance-group=tqq "$@" ;;
+    ghostty) exec "$binary" "$@" ;;
+esac
 printf 'TQQ: neither Kitty nor Ghostty is installed.\n' >&2
 exit 127
