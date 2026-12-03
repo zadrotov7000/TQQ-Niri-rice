@@ -80,7 +80,7 @@ Search installed applications using the launcher, and customize the bar's right-
 - **Radial Alt+Tab** — browse application icons in a ring and release Alt to switch windows.
 - **Lock screen** — Quickshell session lock with PAM authentication, blurred wallpaper, profile avatar, weather and calendar.
 - **Wi-Fi panel** — NetworkManager-powered network selection.
-- **Terminal themes** — matching Kitty and Ghostty themes with optional native Niri Xray background blur.
+- **Terminal themes** — matching Kitty and Ghostty themes with optional native Niri Xray background blur. Kitty supports fast startup via a prewarmed hidden instance when available.
 - **Rust runtime core** — telemetry, keyboard layout events, bar settings and avatar helpers.
 - **Fastfetch & Dunst** — compact system information and lightweight notifications.
 
@@ -133,10 +133,19 @@ Run only the updater for the component you want to refresh:
 | Wallpaper gallery | `bash scripts/update-wallpaper-gallery` |
 | Lock screen and Control Center | `./scripts/update-lockscreen` |
 | Kitty/Ghostty themes | `./scripts/setup-terminal-themes --all` |
+| Terminal selection and fast startup | `bash scripts/apply-terminal-bind --auto` |
 | Native terminal blur | `bash scripts/apply-terminal-blur` |
 | Optional window effects | `./scripts/apply-windowfx` |
 
 Native terminal blur requires a compatible Niri build and blurs the wallpaper rather than other application windows.
+
+### Fast Kitty startup
+
+If Kitty is selected, Niri prewarms one hidden Kitty process at login when the installed version supports `--start-as=hidden`. Win+Enter opens new windows in that process using `--single-instance --instance-group=tqq`. This trades a small amount of resident memory for faster window startup. Older Kitty versions fall back to ordinary single-instance launching; Ghostty is unaffected.
+
+The launcher prefers the official per-user Kitty binary at `~/.local/kitty.app/bin/kitty` if installed. Debian's older Kitty may not support hidden mode; see the [official Kitty installation instructions](https://sw.kovidgoyal.net/kitty/binary/) if you want to upgrade. TQQ does not automatically download or replace terminal packages.
+
+Existing users can run `bash scripts/apply-terminal-bind --auto` and log out and back in to enable prewarming without rebuilding the rice.
 
 For detailed migration commands, dependency troubleshooting and older configurations, see the [setup and migration reference](docs/legacy-setup.md).
 
