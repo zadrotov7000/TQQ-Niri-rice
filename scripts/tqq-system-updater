@@ -110,12 +110,15 @@ class Client:
         tx = dbus.Interface(self.bus.get_object(SERVICE, path), TX)
         loop = glib.MainLoop()
         rows, errors, result, signals = {}, [], [], []
+        forbidden = set()
         current = data("busy", title, -1, packages)
         publish(current)
         def record(info, package_id, summary):
             key = str(package_id)
             kind = (self.info(int(info)) or b"unknown").decode()
             rows[key] = kind
+            if kind in {"remove", "removing", "obsolete", "obsoleting", "downgrade", "downgrading", "untrusted"}:
+                forbidden.add(kind)
             with LOG.open("a") as out:
                 print(kind, key, str(summary), file=out)
         def batch(items):
@@ -166,6 +169,8 @@ class Client:
                 loop.run()
             if result != [1] or errors:
                 raise RuntimeError("; ".join(errors) or "PackageKit transaction failed (exit %s)." % result)
+            if method == "UpdatePackages" and int(args[0]) & SIMULATE and forbidden:
+                raise RuntimeError("Unsafe proposed transaction: " + ", ".join(sorted(forbidden)))
             return rows
         finally:
             for signal in signals:
@@ -174,7 +179,7 @@ class Client:
     def updates(self, packages):
         rows = self.transaction("GetUpdates", [self.dbus.UInt64(NONE)], "Reading available updates…", packages)
         return sorted(k for k, kind in rows.items()
-                      if kind not in {"blocked", "remove", "obsolete", "downgrade", "install", "unknown", "installed"})
+                      if kind not in {"blocked", "remove", "removing", "obsolete", "obsoleting", "downgrade", "downgrading", "install", "installing", "unknown", "installed", "untrusted"})
 
     def run(self, action, previous):
         dbus = self.dbus
@@ -192,7 +197,7 @@ class Client:
         args = dbus.Array(packages, signature="s")
         plan = self.transaction("UpdatePackages", [dbus.UInt64(TRUSTED | SIMULATE), args],
                                 "Checking proposed transaction…", packages)
-        if any(kind in {"remove", "obsolete", "downgrade", "untrusted"} for kind in plan.values()):
+        if any(kind in {"remove", "removing", "obsolete", "obsoleting", "downgrade", "downgrading", "untrusted"} for kind in plan.values()):
             raise RuntimeError("Transaction proposes removals, replacements, downgrades or untrusted packages. Review with your native package manager.")
         self.transaction("UpdatePackages", [dbus.UInt64(TRUSTED), args], "Installing updates…", packages)
         message = "Updates installed. Check again to verify."
