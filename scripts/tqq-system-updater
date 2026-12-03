@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Interactive Debian package updates, separate from the rice installer.
+set -euo pipefail
+export PATH="$HOME/.local/bin:$PATH"
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/tqq-niri-rice"
+status_file="$state_dir/system-update-status"
+mkdir -p "$state_dir"
+action="${1:-status}"
+supported() {
+    command -v apt-get >/dev/null && command -v sudo >/dev/null && command -v flock >/dev/null
+}
+publish() {
+    local temporary
+    temporary="$(mktemp "$state_dir/.system-update.XXXXXX")"
+    printf '%s\n%s\n' "$1" "$2" > "$temporary"
+    mv -f -- "$temporary" "$status_file"
+}
+if ! supported; then
+    printf 'unsupported\nAPT, sudo and flock are required.\n'
+    exit 0
+fi
+exec 9>"$state_dir/system-update.lock"
+if [[ "$action" == status ]]; then
+    if flock -n 9; then
+        if [[ -r "$status_file" ]]; then
+            read -r previous < "$status_file" || true
+            if [[ "$previous" == busy ]]; then
+                publish error "Previous operation interrupted. Check again."
+            fi
+            cat "$status_file"
+        else
+            printf 'idle\nCheck for Debian package updates.\n'
+        fi
+    else
+        printf 'busy\nSystem update terminal is active.\n'
+    fi
+    exit 0
+fi
+case "$action" in check|upgrade) ;; *) exit 2 ;; esac
+if [[ $EUID -eq 0 || ! -t 0 || ! -t 1 ]]; then
+    echo "Run this helper in your normal user's interactive terminal." >&2
+    exit 1
+fi
+if ! flock -n 9; then
+    echo "Another System Updater operation is active."
+    read -r -p "Press Enter to close." || true
+    exit 1
+fi
+publish busy "System update terminal is active."
+finished=0
+cleanup() {
+    local rc=$?
+    if (( ! finished )); then
+        publish error "Update interrupted or failed. Review terminal output and check again." || true
+    fi
+    flock -u 9 || true
+    printf '\n'
+    read -r -p "Press Enter to close this window." || true
+    return "$rc"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+echo "TQQ System Updater"
+echo "Refreshing Debian package lists (sudo may request your password)..."
+sudo apt-get -o APT::Update::Error-Mode=any update
+plan="$(LC_ALL=C apt-get -s --with-new-pkgs --no-remove upgrade)"
+printf '%s\n' "$plan"
+count="$(awk '/^Inst / {n++} END {print n+0}' <<< "$plan")"
+if [[ "$action" == check ]]; then
+    if (( count > 0 )); then
+        publish available "$count package(s) ready for a safe APT upgrade."
+    else
+        publish current "No packages ready for a safe APT upgrade."
+    fi
+else
+    echo
+    echo "Review the package list. APT will ask before installing changes."
+    echo "Keep the laptop powered on until APT finishes."
+    sudo apt-get --with-new-pkgs --no-remove upgrade
+    plan="$(LC_ALL=C apt-get -s --with-new-pkgs --no-remove upgrade)"
+    count="$(awk '/^Inst / {n++} END {print n+0}' <<< "$plan")"
+    if (( count > 0 )); then
+        publish available "$count package(s) still ready to upgrade."
+    elif [[ -e /run/reboot-required ]]; then
+        publish current "Packages updated. Restart recommended."
+    else
+        publish current "No packages ready for a safe APT upgrade."
+    fi
+fi
+finished=1
+cat "$status_file"

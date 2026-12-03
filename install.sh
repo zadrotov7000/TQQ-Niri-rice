@@ -31,6 +31,7 @@ for script in \
     "$ROOT/scripts/setup-default-terminal" \
     "$ROOT/scripts/apply-terminal-bind" \
     "$ROOT/scripts/tqq-terminal" \
+    "$ROOT/scripts/tqq-system-updater" \
     "$ROOT/scripts/restore-niri-default" \
     "$ROOT/scripts/apply-windowfx" \
     "$ROOT/scripts/apply-stationary-wallpaper" \
@@ -266,7 +267,7 @@ progress_run 82 "Building Rust core" bash "$ROOT/scripts/build-core" "$LOCAL_BIN
 # Install only the launchers and helpers used by the current Quickshell setup.
 for script_name in \
     select-wallpaper tqq-refresh-rice tqq-dashboard tqq-launcher tqq-wifi tqq-switcher \
-    tqq-region tqq-lock-screen tqq-avatar tqq-wallpapers tqq-system tqq-rice-updater tqq-layout tqq-bar-settings tqq-bar-stats configure-fastfetch-autostart \
+    tqq-region tqq-lock-screen tqq-avatar tqq-wallpapers tqq-system tqq-rice-updater tqq-system-updater tqq-layout tqq-bar-settings tqq-bar-stats configure-fastfetch-autostart \
     check-dependencies install-dependencies install-icon-fonts restore-niri-default; do
     source_file="$ROOT/scripts/$script_name"
     if [[ ! -f "$source_file" ]]; then

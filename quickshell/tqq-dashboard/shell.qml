@@ -60,6 +60,20 @@ PanelWindow {
     property string riceUpdateMessage: "Check GitHub for updates."
     readonly property bool riceUpdateBusy: riceUpdateState === "checking" || riceUpdateState === "updating"
 
+    readonly property string systemUpdater: Quickshell.env("HOME") + "/.local/bin/tqq-system-updater"
+    property string packageUpdateState: "idle"
+    property string packageUpdateMessage: "Check for Debian package updates."
+
+    function readPackageUpdate() {
+        if (!packageUpdateProcess.running) packageUpdateProcess.running = true;
+    }
+
+    function launchPackageUpdate(action) {
+        if (root.packageUpdateState === "busy" || root.packageUpdateState === "unsupported" || root.riceUpdateBusy) return;
+        root.closePanel();
+        Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/tqq-terminal", "-e", systemUpdater, action]);
+    }
+
     function readRiceUpdate(action) {
         if (riceUpdateProcess.running) return;
         riceUpdateProcess.command = [riceUpdater, action];
@@ -152,6 +166,7 @@ PanelWindow {
         if (index === 1) {
             reloadSystem(true);
             readRiceUpdate("status");
+            readPackageUpdate();
         }
         if (index === 2 && !wallRead.running) wallRead.running = true;
         if (index === 3 && !barRead.running && !barSave.running) {
@@ -708,6 +723,36 @@ PanelWindow {
         running: root.activeTab === 1 && root.riceUpdateBusy && !riceUpdateProcess.running
         repeat: true
         onTriggered: root.readRiceUpdate("status")
+    }
+
+    Timer {
+        interval: 3000
+        repeat: true
+        running: root.activeTab === 1 && root.packageUpdateState === "busy"
+        onTriggered: root.readPackageUpdate()
+    }
+
+    Process {
+        id: packageUpdateProcess
+        command: [root.systemUpdater, "status"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const lines = text.trim().split("\n");
+                if (lines.length < 2) {
+                    root.packageUpdateState = "unsupported";
+                    root.packageUpdateMessage = "System updater unavailable. Run the installer.";
+                    return;
+                }
+                root.packageUpdateState = lines[0];
+                root.packageUpdateMessage = lines.slice(1).join(" ");
+            }
+        }
+        onExited: function(code, status) {
+            if (code !== 0) {
+                root.packageUpdateState = "unsupported";
+                root.packageUpdateMessage = "Could not read system updater status.";
+            }
+        }
     }
 
     Process {
@@ -1707,6 +1752,40 @@ PanelWindow {
                                 font.family: "Manrope"
                                 Layout.fillWidth: true
                                 text: "Backs up existing configs. No system package changes."
+                                color: root.muted
+                                font.pixelSize: 10
+                                wrapMode: Text.WordWrap
+                            }
+
+                            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Qt.alpha(root.accent, 0.2) }
+                            Text { font.family: "Space Grotesk"; text: "SYSTEM UPDATER"; color: root.accent; font.bold: true; font.pixelSize: 12 }
+                            Text {
+                                font.family: "Manrope"
+                                Layout.fillWidth: true
+                                text: root.packageUpdateMessage
+                                textFormat: Text.PlainText
+                                color: root.packageUpdateState === "available" || root.packageUpdateState === "error" ? root.accent : root.muted
+                                font.pixelSize: 11
+                                wrapMode: Text.Wrap
+                            }
+                            TqqButton {
+                                Layout.fillWidth: true
+                                implicitHeight: 32
+                                text: "Check package updates"
+                                enabled: root.packageUpdateState !== "busy" && root.packageUpdateState !== "unsupported" && !root.riceUpdateBusy
+                                onClicked: root.launchPackageUpdate("check")
+                            }
+                            TqqButton {
+                                Layout.fillWidth: true
+                                implicitHeight: 32
+                                text: "Update system"
+                                enabled: root.packageUpdateState !== "busy" && root.packageUpdateState !== "unsupported" && !root.riceUpdateBusy
+                                onClicked: root.launchPackageUpdate("upgrade")
+                            }
+                            Text {
+                                font.family: "Manrope"
+                                Layout.fillWidth: true
+                                text: "Debian APT · Terminal confirmation · No package removals or automatic restart."
                                 color: root.muted
                                 font.pixelSize: 10
                                 wrapMode: Text.WordWrap

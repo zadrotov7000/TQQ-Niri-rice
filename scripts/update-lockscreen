@@ -13,6 +13,7 @@ chmod 700 "$BACKUP"
 
 bash -n "$ROOT/scripts/tqq-lock-screen"
 bash -n "$ROOT/scripts/tqq-avatar"
+bash -n "$ROOT/scripts/tqq-system-updater"
 python3 -c 'import sys; compile(open(sys.argv[1]).read(), sys.argv[1], "exec")' "$ROOT/scripts/tqq-rice-updater"
 stage="$(mktemp -d "$STATE_HOME/core-build.XXXXXX")"
 trap 'rm -rf -- "$stage"' EXIT
@@ -27,7 +28,7 @@ for panel in tqq-lock tqq-dashboard; do
         exit 1
     fi
 done
-if [[ -L "$LOCAL_BIN/tqq-avatar" || -L "$LOCAL_BIN/tqq-lock-screen" || -L "$LOCAL_BIN/tqq-core" || -L "$LOCAL_BIN/tqq-rice-updater" ]]; then
+if [[ -L "$LOCAL_BIN/tqq-avatar" || -L "$LOCAL_BIN/tqq-lock-screen" || -L "$LOCAL_BIN/tqq-core" || -L "$LOCAL_BIN/tqq-rice-updater" || -L "$LOCAL_BIN/tqq-system-updater" ]]; then
     echo "A TQQ launcher is symlink-managed; refusing to overwrite it." >&2
     exit 1
 fi
@@ -57,6 +58,10 @@ if [[ -f "$LOCAL_BIN/tqq-rice-updater" ]]; then
     cp -p -- "$LOCAL_BIN/tqq-rice-updater" "$BACKUP/tqq-rice-updater"
 fi
 install -m 0755 "$ROOT/scripts/tqq-rice-updater" "$LOCAL_BIN/tqq-rice-updater"
+if [[ -f "$LOCAL_BIN/tqq-system-updater" ]]; then
+    cp -p -- "$LOCAL_BIN/tqq-system-updater" "$BACKUP/tqq-system-updater"
+fi
+install -m 0755 "$ROOT/scripts/tqq-system-updater" "$LOCAL_BIN/tqq-system-updater"
 if command -v git >/dev/null 2>&1 && [[ "$(git -C "$ROOT" rev-parse --show-toplevel 2>/dev/null || true)" == "$ROOT" ]]; then
     printf '%s\n' "$ROOT" > "$STATE_HOME/update-source"
 fi
