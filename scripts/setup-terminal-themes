@@ -119,7 +119,7 @@ case "$mode" in
     --kitty) enable_terminal kitty ;;
     --ghostty) enable_terminal ghostty ;;
     --auto)
-        if command -v kitty >/dev/null 2>&1; then enable_terminal kitty; fi
+        if [[ -x "$HOME/.local/kitty.app/bin/kitty" ]] || command -v kitty >/dev/null 2>&1; then enable_terminal kitty; fi
         if command -v ghostty >/dev/null 2>&1; then enable_terminal ghostty; fi
         ;;
 esac
