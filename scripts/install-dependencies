@@ -195,6 +195,20 @@ case "${ID:-}" in
         ;;
 esac
 
+# Install Starship separately so unavailable packages do not block the rest
+# of desktop dependency installation. Do not silently enable third-party repos.
+if ! command -v starship >/dev/null 2>&1; then
+    case "${ID:-}" in
+        debian|ubuntu|linuxmint|pop) run_privileged apt-get install -y --no-remove starship || true ;;
+        arch|endeavouros|manjaro|cachyos) run_privileged pacman -S --needed starship || true ;;
+        fedora) run_privileged dnf install starship || true ;;
+        opensuse*|opensuse-tumbleweed|opensuse-leap) run_privileged zypper install starship || true ;;
+    esac
+    if ! command -v starship >/dev/null 2>&1; then
+        echo "Starship is unavailable in your enabled repositories. See https://starship.rs/guide/ for installation instructions." >&2
+    fi
+fi
+
 # Install the pinned animated wallpaper backend as the desktop user.
 if needs_wallpaper_backend; then
     bash "$ROOT/scripts/install-wallpaper-backend"
