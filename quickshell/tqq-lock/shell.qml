@@ -224,6 +224,7 @@ Scope {
                 anchors.margins: 25
                 spacing: 12
                 Text {
+                    font.family: "Space Grotesk"
                     text: "LOCAL TIME"
                     color: "#e3a8c8"
                     font.pixelSize: 11
@@ -231,6 +232,7 @@ Scope {
                     font.letterSpacing: 2
                 }
                 Text {
+                    font.family: "JetBrains Mono"
                     text: root.clockText
                     color: "#fff9fd"
                     font.pixelSize: 81
@@ -238,6 +240,7 @@ Scope {
                     font.letterSpacing: -3
                 }
                 Text {
+                    font.family: "Manrope"
                     text: root.dateText
                     color: "#e1d4e0"
                     font.pixelSize: 16
@@ -265,6 +268,7 @@ Scope {
                 anchors.margins: 24
                 spacing: 10
                 Text {
+                    font.family: "Space Grotesk"
                     text: "WEATHER"
                     color: "#e3a8c8"
                     font.pixelSize: 11
@@ -279,6 +283,7 @@ Scope {
                         font.pixelSize: 48
                     }
                     Text {
+                        font.family: "JetBrains Mono"
                         text: root.weatherTemp
                         color: "#fff9fd"
                         font.pixelSize: 54
@@ -286,6 +291,7 @@ Scope {
                     }
                 }
                 Text {
+                    font.family: "Manrope"
                     text: root.weatherDesc
                     color: "#f1e4ef"
                     font.pixelSize: 15
@@ -293,6 +299,7 @@ Scope {
                     width: parent.width
                 }
                 Text {
+                    font.family: "Manrope"
                     text: "WIND  " + root.weatherWind + "     HUMIDITY  " + root.weatherHumidity
                     color: "#c7b9c9"
                     font.pixelSize: 11
@@ -359,6 +366,7 @@ Scope {
                         visible: root.profileAvatar.length > 0
                     }
                     Text {
+                        font.family: "Manrope"
                         anchors.centerIn: parent
                         visible: root.profileAvatar.length === 0
                         text: root.profileName.slice(0, 1).toUpperCase()
@@ -368,6 +376,7 @@ Scope {
                     }
                 }
                 Text {
+                    font.family: "Manrope"
                     Layout.alignment: Qt.AlignHCenter
                     text: root.profileName
                     color: "#fff8fc"
@@ -375,6 +384,7 @@ Scope {
                     font.bold: true
                 }
                 Text {
+                    font.family: "Space Grotesk"
                     Layout.alignment: Qt.AlignHCenter
                     text: "SESSION LOCKED"
                     color: "#bfaeba"
@@ -382,6 +392,7 @@ Scope {
                     font.letterSpacing: 2
                 }
                 TextField {
+                    font.family: "Manrope"
                     id: passwordField
                     Layout.fillWidth: true
                     Layout.preferredHeight: 48
@@ -414,6 +425,7 @@ Scope {
                         root.authenticate(submitted);
                     }
                     contentItem: Text {
+                        font.family: "Manrope"
                         text: parent.text
                         color: "#261422"
                         font.bold: true
@@ -424,6 +436,7 @@ Scope {
                     background: Rectangle { color: "#e3a8c8"; radius: 11 }
                 }
                 Text {
+                    font.family: "Manrope"
                     Layout.fillWidth: true
                     text: root.statusText
                     color: root.failed ? "#ff9eae" : "#a99dab"
@@ -455,6 +468,7 @@ Scope {
                 anchors.margins: 21
                 spacing: 13
                 Text {
+                    font.family: "Space Grotesk"
                     text: "CALENDAR"
                     color: "#e3a8c8"
                     font.pixelSize: 11
@@ -467,10 +481,11 @@ Scope {
                         text: "‹"
                         onClicked: root.shiftMonth(-1)
                         background: Rectangle { radius: 8; color: "#332837" }
-                        contentItem: Text { text: parent.text; color: "#f9eaf2"; horizontalAlignment: Text.AlignHCenter; font.pixelSize: 18 }
+                        contentItem: Text { font.family: "Manrope"; text: parent.text; color: "#f9eaf2"; horizontalAlignment: Text.AlignHCenter; font.pixelSize: 18 }
                     }
                     Item { Layout.fillWidth: true }
                     Text {
+                        font.family: "Space Grotesk"
                         text: Qt.locale("en_US").toString(root.calendarMonth, "MMMM yyyy")
                         color: "#fbf0f9"
                         font.pixelSize: 14
@@ -481,7 +496,7 @@ Scope {
                         text: "›"
                         onClicked: root.shiftMonth(1)
                         background: Rectangle { radius: 8; color: "#332837" }
-                        contentItem: Text { text: parent.text; color: "#f9eaf2"; horizontalAlignment: Text.AlignHCenter; font.pixelSize: 18 }
+                        contentItem: Text { font.family: "Manrope"; text: parent.text; color: "#f9eaf2"; horizontalAlignment: Text.AlignHCenter; font.pixelSize: 18 }
                     }
                 }
                 GridLayout {
@@ -492,6 +507,7 @@ Scope {
                     Repeater {
                         model: ["M", "T", "W", "T", "F", "S", "S"]
                         delegate: Text {
+                            font.family: "Manrope"
                             required property var modelData
                             text: modelData
                             color: "#a99dab"
@@ -512,6 +528,7 @@ Scope {
                                 && root.calendarMonth.getFullYear() === new Date().getFullYear()
                             color: isToday ? "#d8a6c2" : "transparent"
                             Text {
+                                font.family: "Manrope"
                                 anchors.centerIn: parent
                                 text: modelData === 0 ? "" : String(modelData)
                                 color: parent.isToday ? "#261422" : "#f2e5f1"
@@ -523,6 +540,7 @@ Scope {
                 }
                 Item { Layout.fillHeight: true }
                 Text {
+                    font.family: "Space Grotesk"
                     text: "LOCAL CALENDAR"
                     color: "#a99dab"
                     font.pixelSize: 10
@@ -532,6 +550,7 @@ Scope {
         }
 
         Text {
+            font.family: "Space Grotesk"
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 42

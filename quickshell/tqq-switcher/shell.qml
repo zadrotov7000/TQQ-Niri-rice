@@ -274,6 +274,7 @@ PanelWindow {
                     smooth: true
                 }
                 Text {
+                    font.family: "Manrope"
                     anchors.centerIn: parent
                     visible: !appIcon.visible
                     text: root.applicationName(tile.entry).slice(0, 1).toUpperCase() || "?"
@@ -296,6 +297,7 @@ PanelWindow {
             width: wheel.width - 2 * wheel.band - 24
             spacing: 6
             Text {
+                font.family: "Manrope"
                 width: parent.width
                 text: root.loading ? "Loading…" : root.applicationName(root.selectedWindow())
                 color: root.fg
@@ -305,6 +307,7 @@ PanelWindow {
                 elide: Text.ElideRight
             }
             Text {
+                font.family: "Manrope"
                 width: parent.width
                 text: root.selectedWindow() ? root.selectedWindow().title || "" : ""
                 color: root.muted
@@ -313,6 +316,7 @@ PanelWindow {
                 elide: Text.ElideRight
             }
             Text {
+                font.family: "Manrope"
                 width: parent.width
                 text: root.windows.length ? (root.selectedIndex + 1) + " / " + root.windows.length : ""
                 color: root.accent

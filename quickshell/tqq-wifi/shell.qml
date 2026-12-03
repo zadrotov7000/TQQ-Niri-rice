@@ -357,6 +357,7 @@ PanelWindow {
                 ColumnLayout {
                     spacing: 2
                     Text {
+                        font.family: "Space Grotesk"
                         text: "CONNECTIVITY"
                         color: root.accent
                         font.pixelSize: 9
@@ -364,6 +365,7 @@ PanelWindow {
                         font.letterSpacing: 1.5
                     }
                     Text {
+                        font.family: "Space Grotesk"
                         text: "Wi-Fi networks"
                         color: root.fg
                         font.pixelSize: 22
@@ -443,6 +445,7 @@ PanelWindow {
                         Layout.fillWidth: true
                         spacing: 4
                         Text {
+                            font.family: "Space Grotesk"
                             text: "CURRENT CONNECTION"
                             color: root.muted
                             font.pixelSize: 9
@@ -450,6 +453,7 @@ PanelWindow {
                             font.letterSpacing: 1.2
                         }
                         Text {
+                            font.family: "Manrope"
                             text: {
                                 const active = root.networks.find(function(item) { return item.connected; });
                                 return active ? active.ssid : "Not connected";
@@ -469,6 +473,7 @@ PanelWindow {
                         Layout.preferredWidth: 86
                         Layout.preferredHeight: 27
                         Text {
+                            font.family: "Manrope"
                             anchors.centerIn: parent
                             text: root.networks.some(function(item) { return item.connected; }) ? "CONNECTED" : "OFFLINE"
                             color: root.networks.some(function(item) { return item.connected; }) ? "#8ed9ac" : root.muted
@@ -483,6 +488,7 @@ PanelWindow {
             RowLayout {
                 Layout.fillWidth: true
                 Text {
+                    font.family: "Manrope"
                     text: root.scanning ? "SEARCHING NEARBY" : "AVAILABLE NETWORKS"
                     color: root.muted
                     font.pixelSize: 10
@@ -491,6 +497,7 @@ PanelWindow {
                 }
                 Item { Layout.fillWidth: true }
                 Text {
+                    font.family: "JetBrains Mono"
                     text: root.networks.length + " FOUND"
                     color: root.muted
                     font.pixelSize: 9
@@ -530,6 +537,7 @@ PanelWindow {
                             color: modelData.connected ? Qt.alpha(root.accent, 0.20) : root.surfaceHigh
 
                             Text {
+                                font.family: "Manrope"
                                 anchors.centerIn: parent
                                 text: modelData.secured ? "⌑" : "⌁"
                                 color: modelData.connected ? root.accent : root.fg
@@ -541,6 +549,7 @@ PanelWindow {
                             Layout.fillWidth: true
                             spacing: 3
                             Text {
+                                font.family: "Manrope"
                                 text: modelData.ssid
                                 color: root.fg
                                 font.pixelSize: 13
@@ -549,6 +558,7 @@ PanelWindow {
                                 Layout.fillWidth: true
                             }
                             Text {
+                                font.family: "Manrope"
                                 text: modelData.connected ? "Connected · " + (modelData.security || "Open")
                                     : (modelData.secured ? modelData.security : "Open network")
                                 color: root.muted
@@ -561,6 +571,7 @@ PanelWindow {
                         ColumnLayout {
                             spacing: 3
                             Text {
+                                font.family: "JetBrains Mono"
                                 text: modelData.signal + "%"
                                 color: root.fg
                                 font.pixelSize: 10
@@ -584,6 +595,7 @@ PanelWindow {
                         }
 
                         Text {
+                            font.family: "Manrope"
                             text: modelData.connected ? "✓" : "›"
                             color: modelData.connected ? "#8ed9ac" : root.accent
                             font.pixelSize: 21
@@ -602,6 +614,7 @@ PanelWindow {
                     height: root.networks.length === 0 ? 76 : 8
                     visible: root.networks.length === 0
                     Text {
+                        font.family: "Manrope"
                         anchors.centerIn: parent
                         text: root.message
                         color: root.muted
@@ -628,6 +641,7 @@ PanelWindow {
                     RowLayout {
                         Layout.fillWidth: true
                         Text {
+                            font.family: "Manrope"
                             text: root.connecting ? "CONNECTING…" : "CONNECT TO " + (root.selectedNetwork ? root.selectedNetwork.ssid : "NETWORK")
                             color: root.fg
                             font.pixelSize: 10
@@ -637,6 +651,7 @@ PanelWindow {
                             Layout.fillWidth: true
                         }
                         Text {
+                            font.family: "Manrope"
                             text: root.connecting ? "…" : root.connectError
                             color: root.connectError.length > 0 ? "#f0a0a8" : root.muted
                             font.pixelSize: 9
@@ -650,6 +665,7 @@ PanelWindow {
                         visible: root.passwordPrompt
                         spacing: 8
                         TextField {
+                            font.family: "Manrope"
                             id: passwordField
                             Layout.fillWidth: true
                             placeholderText: "Network password"
@@ -671,6 +687,7 @@ PanelWindow {
                             text: root.showPassword ? "Hide" : "Show"
                             onClicked: root.showPassword = !root.showPassword
                             contentItem: Text {
+                                font.family: "Manrope"
                                 text: parent.text
                                 color: root.muted
                                 font.pixelSize: 10
@@ -684,6 +701,7 @@ PanelWindow {
                             enabled: !root.connecting
                             onClicked: root.connectToSelected()
                             contentItem: Text {
+                                font.family: "Manrope"
                                 text: parent.text
                                 color: root.accentForeground
                                 font.pixelSize: 10
@@ -700,6 +718,7 @@ PanelWindow {
             RowLayout {
                 Layout.fillWidth: true
                 Text {
+                    font.family: "Manrope"
                     text: root.connecting ? "Connecting…" : root.message
                     color: root.muted
                     font.pixelSize: 9
@@ -707,6 +726,7 @@ PanelWindow {
                     Layout.fillWidth: true
                 }
                 Text {
+                    font.family: "Space Grotesk"
                     text: "ESC  CLOSE"
                     color: root.muted
                     font.pixelSize: 9

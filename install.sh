@@ -26,6 +26,7 @@ for script in \
     "$ROOT/scripts/install-dependencies" \
     "$ROOT/scripts/install-wallpaper-backend" \
     "$ROOT/scripts/install-icon-fonts" \
+    "$ROOT/scripts/install-ui-fonts" \
     "$ROOT/scripts/setup-terminal-themes" \
     "$ROOT/scripts/setup-default-terminal" \
     "$ROOT/scripts/apply-terminal-bind" \
@@ -172,6 +173,11 @@ mkdir -p "$BACKUP" "$LOCAL_BIN" "$DATA_HOME/tqq-niri-rice/wallpapers" "$CONFIG_H
 INSTALL_LOG="$BACKUP/install.log"
 : > "$INSTALL_LOG"
 progress_mark 25 "Preparing installation"
+
+# Install the UI fonts in the user font directory, including during Rice Updater runs.
+if ! bash "$ROOT/scripts/install-ui-fonts"; then
+    echo "Warning: UI fonts unavailable; Quickshell will use fallback fonts." >&2
+fi
 
 # Install the shipped desktop configs (Dunst, Matugen and Waybar).
 # Existing config directories are backed up before TQQ files are merged in.

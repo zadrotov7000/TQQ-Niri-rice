@@ -132,6 +132,7 @@ PanelWindow {
                 color: root.accentColor
             }
             Text {
+                font.family: "Manrope"
                 width: parent.width
                 text: root.layoutName
                 textFormat: Text.PlainText

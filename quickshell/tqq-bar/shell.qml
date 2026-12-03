@@ -374,6 +374,7 @@ PanelWindow {
             }
         }
         Text {
+            font.family: "JetBrains Mono"
             anchors.centerIn: parent
             text: Math.round(gauge.value) + "%"
             color: root.foreground

@@ -133,9 +133,9 @@ PanelWindow {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    Text { text: "APPLICATION LAUNCHER"; color: root.accent; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1.2 }
+                    Text { font.family: "Space Grotesk"; text: "APPLICATION LAUNCHER"; color: root.accent; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1.2 }
                     Item { Layout.fillWidth: true }
-                    Text { text: "ESC"; color: root.muted; font.pixelSize: 10 }
+                    Text { font.family: "Manrope"; text: "ESC"; color: root.muted; font.pixelSize: 10 }
                 }
 
                 Rectangle {
@@ -152,6 +152,7 @@ PanelWindow {
                         spacing: 12
                         Text { text: "⌕"; color: root.accent; font.pixelSize: 25 }
                         TextField {
+                            font.family: "Manrope"
                             id: searchField
                             Layout.fillWidth: true
                             placeholderText: "Search applications..."
@@ -222,6 +223,7 @@ PanelWindow {
                                     visible: status === Image.Ready
                                 }
                                 Text {
+                                    font.family: "Manrope"
                                     anchors.centerIn: parent
                                     visible: appIcon.status !== Image.Ready
                                     text: (entry.name || "?").substring(0, 1).toUpperCase()
@@ -233,8 +235,8 @@ PanelWindow {
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: 2
-                                Text { text: entry.name || "Unknown application"; color: root.fg; font.pixelSize: 13; font.bold: true; elide: Text.ElideRight; Layout.fillWidth: true }
-                                Text { text: entry.genericName || entry.comment || entry.id; color: root.muted; font.pixelSize: 10; elide: Text.ElideRight; Layout.fillWidth: true }
+                                Text { font.family: "Manrope"; text: entry.name || "Unknown application"; color: root.fg; font.pixelSize: 13; font.bold: true; elide: Text.ElideRight; Layout.fillWidth: true }
+                                Text { font.family: "Manrope"; text: entry.genericName || entry.comment || entry.id; color: root.muted; font.pixelSize: 10; elide: Text.ElideRight; Layout.fillWidth: true }
                             }
                             Text { text: "↵"; color: ListView.isCurrentItem ? root.accent : root.muted; font.pixelSize: 15 }
                         }
@@ -245,7 +247,7 @@ PanelWindow {
                         }
                     }
                 }
-                Text { text: "↑  ↓  Navigate     ENTER  Launch     ESC  Close"; color: root.muted; font.pixelSize: 10; Layout.alignment: Qt.AlignHCenter }
+                Text { font.family: "Manrope"; text: "↑  ↓  Navigate     ENTER  Launch     ESC  Close"; color: root.muted; font.pixelSize: 10; Layout.alignment: Qt.AlignHCenter }
             }
         }
     }

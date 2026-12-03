@@ -71,6 +71,7 @@ Search installed applications using the launcher, and customize the bar's right-
 
 ## Features
 
+- **TQQ typography** — Manrope for UI text, Space Grotesk for headings and JetBrains Mono for clocks and numerical indicators. The installer fetches missing open-source fonts into the user font directory (no sudo); system fallback is used if downloads are unavailable.
 - **Native Quickshell bar** — island layout, workspaces, clock, launcher, system tray, optional CPU/RAM gauges and animated Matugen borders.
 - **Volume & brightness** — compact animated sliders under the bar icons, without hover tooltips.
 - **Control Center** — calendar, weather, media, system information, network and power controls, avatar and bar settings.

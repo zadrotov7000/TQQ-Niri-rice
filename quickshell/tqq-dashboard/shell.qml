@@ -422,6 +422,7 @@ PanelWindow {
         implicitHeight: 36
         hoverEnabled: true
         contentItem: Text {
+            font.family: "Manrope"
             text: styledButton.text
             color: styledButton.enabled ? root.fg : root.muted
             font.pixelSize: 12
@@ -457,6 +458,7 @@ PanelWindow {
             border.color: Qt.alpha(root.accent, 0.55)
         }
         header: Text {
+            font.family: "Space Grotesk"
             text: styledDialog.title
             color: root.accent
             font.pixelSize: 16
@@ -539,6 +541,7 @@ PanelWindow {
         contentItem: ColumnLayout {
             spacing: 6
             Text {
+                font.family: "Space Grotesk"
                 text: "POWER"
                 color: root.muted
                 font.pixelSize: 9
@@ -600,7 +603,7 @@ PanelWindow {
         anchors.centerIn: parent
         standardButtons: Dialog.Cancel | Dialog.Ok
         onAccepted: Quickshell.execDetached(["systemctl", "reboot"])
-        contentItem: Text { text: "Your open applications will be closed."; color: root.fg; wrapMode: Text.WordWrap }
+        contentItem: Text { font.family: "Manrope"; text: "Your open applications will be closed."; color: root.fg; wrapMode: Text.WordWrap }
     }
 
     TqqDialog {
@@ -610,7 +613,7 @@ PanelWindow {
         anchors.centerIn: parent
         standardButtons: Dialog.Cancel | Dialog.Ok
         onAccepted: Quickshell.execDetached(["systemctl", "poweroff"])
-        contentItem: Text { text: "Your open applications will be closed."; color: root.fg; wrapMode: Text.WordWrap }
+        contentItem: Text { font.family: "Manrope"; text: "Your open applications will be closed."; color: root.fg; wrapMode: Text.WordWrap }
     }
 
     TqqDialog {
@@ -635,12 +638,14 @@ PanelWindow {
         contentItem: ColumnLayout {
             implicitWidth: 310
             Text {
+                font.family: "Manrope"
                 text: "Detected from your system time zone by default. Enter any city to change the forecast."
                 color: root.muted
                 wrapMode: Text.WordWrap
                 Layout.fillWidth: true
             }
             TextField {
+                font.family: "Manrope"
                 id: regionField
                 placeholderText: "City, e.g. Copenhagen"
                 Layout.fillWidth: true
@@ -808,6 +813,7 @@ PanelWindow {
         modal: true
         standardButtons: Dialog.Ok | Dialog.Cancel
         contentItem: Text {
+            font.family: "Manrope"
             text: "The installer will back up existing configs and replace shipped TQQ files. Local custom edits may need to be restored from backup. No system packages will be installed."
             color: root.fg
             wrapMode: Text.WordWrap
@@ -828,6 +834,7 @@ PanelWindow {
         contentItem: ColumnLayout {
             spacing: 10
             Text {
+                font.family: "Manrope"
                 Layout.fillWidth: true
                 text: root.wifiTarget ? root.wifiTarget.ssid : ""
                 textFormat: Text.PlainText
@@ -835,6 +842,7 @@ PanelWindow {
                 wrapMode: Text.Wrap
             }
             Text {
+                font.family: "Manrope"
                 Layout.fillWidth: true
                 text: "Enter the network password, or leave empty to try a saved connection."
                 color: root.muted
@@ -842,6 +850,7 @@ PanelWindow {
                 font.pixelSize: 11
             }
             TextField {
+                font.family: "Manrope"
                 id: wifiPassword
                 Layout.fillWidth: true
                 echoMode: TextInput.Password
@@ -917,6 +926,7 @@ PanelWindow {
         standardButtons: Dialog.Cancel | Dialog.Ok
         onAccepted: root.wallpaperAction("remove", targetPath)
         contentItem: Text {
+            font.family: "Manrope"
             text: "Remove this wallpaper from the local library? A backup will be kept. If it is active, another wallpaper will be applied first."
             color: root.fg
             wrapMode: Text.WordWrap
@@ -958,6 +968,7 @@ PanelWindow {
                 cache: false
             }
             Text {
+                font.family: "Manrope"
                 Layout.fillWidth: true
                 text: root.previewStatus
                 color: root.muted
@@ -982,6 +993,7 @@ PanelWindow {
                             border.color: Qt.alpha(root.muted, 0.4)
                         }
                         Text {
+                            font.family: "Manrope"
                             Layout.fillWidth: true
                             text: modelData === "background" ? "BG" : modelData === "foreground" ? "Text" : modelData
                             font.pixelSize: 9
@@ -1002,6 +1014,7 @@ PanelWindow {
                     anchors.fill: parent
                     anchors.margins: 5
                     Text {
+                        font.family: "Manrope"
                         Layout.fillWidth: true
                         text: "Theme preview"
                         color: root.previewPalette.foreground || root.fg
@@ -1013,6 +1026,7 @@ PanelWindow {
                         radius: 5
                         color: root.previewPalette.primary || root.accent
                         Text {
+                            font.family: "Manrope"
                             anchors.centerIn: parent
                             text: "Accent"
                             color: root.previewPalette.on_primary || root.accentForeground
@@ -1056,6 +1070,7 @@ PanelWindow {
                     onClicked: root.browseFolder(root.browseParent)
                 }
                 TextField {
+                    font.family: "Manrope"
                     id: folderField
                     Layout.fillWidth: true
                     text: root.browsePath
@@ -1070,7 +1085,7 @@ PanelWindow {
                     onClicked: root.browseFolder(folderField.text)
                 }
             }
-            Text { text: root.browseStatus; color: root.muted; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+            Text { font.family: "Manrope"; text: root.browseStatus; color: root.muted; Layout.fillWidth: true; wrapMode: Text.WordWrap }
             ListView {
                 Layout.fillWidth: true
                 Layout.preferredHeight: Math.min(270, panel.height * 0.45)
@@ -1106,6 +1121,7 @@ PanelWindow {
             riceRefresh.running = true;
         }
         contentItem: Text {
+            font.family: "Manrope"
             text: "Apply colors from the current wallpaper and reload desktop components. Personal settings and wallpapers are kept."
             color: root.fg
             wrapMode: Text.WordWrap
@@ -1148,10 +1164,10 @@ PanelWindow {
                     ToolTip.visible: hovered
                     ToolTip.text: "Bar settings"
                 }
-                Text { text: root.mediaInfo; color: root.fg; font.pixelSize: 12; elide: Text.ElideRight; Layout.maximumWidth: 250 }
+                Text { font.family: "Manrope"; text: root.mediaInfo; color: root.fg; font.pixelSize: 12; elide: Text.ElideRight; Layout.maximumWidth: 250 }
                 Item { Layout.fillWidth: true }
-                Text { text: root.clockText; color: root.fg; font.pixelSize: 14; font.bold: true }
-                Text { text: root.shortDate; color: root.muted; font.pixelSize: 11 }
+                Text { font.family: "JetBrains Mono"; text: root.clockText; color: root.fg; font.pixelSize: 14; font.bold: true }
+                Text { font.family: "Manrope"; text: root.shortDate; color: root.muted; font.pixelSize: 11 }
                 Rectangle {
                     radius: 10
                     color: root.surface
@@ -1160,8 +1176,8 @@ PanelWindow {
                     RowLayout {
                         anchors.fill: parent
                         anchors.margins: 5
-                        Text { text: "◉  " + root.networkInfo; color: root.fg; font.pixelSize: 10; elide: Text.ElideRight; Layout.fillWidth: true }
-                        Text { text: "BT " + root.bluetoothInfo; color: root.muted; font.pixelSize: 10 }
+                        Text { font.family: "Manrope"; text: "◉  " + root.networkInfo; color: root.fg; font.pixelSize: 10; elide: Text.ElideRight; Layout.fillWidth: true }
+                        Text { font.family: "Manrope"; text: "BT " + root.bluetoothInfo; color: root.muted; font.pixelSize: 10 }
                     }
                 }
                 Rectangle {
@@ -1169,7 +1185,7 @@ PanelWindow {
                     color: root.surface
                     Layout.preferredHeight: 34
                     Layout.preferredWidth: 92
-                    Text { anchors.centerIn: parent; text: "◖ " + root.volumeText; color: root.fg; font.pixelSize: 11 }
+                    Text { font.family: "Manrope"; anchors.centerIn: parent; text: "◖ " + root.volumeText; color: root.fg; font.pixelSize: 11 }
                 }
                 TqqButton {
                     text: "⏻"
@@ -1179,7 +1195,7 @@ PanelWindow {
                     text: "×"
                     onClicked: root.closePanel()
                     background: Rectangle { radius: 9; color: root.surfaceHigh }
-                    contentItem: Text { text: parent.text; color: root.fg; font.pixelSize: 20; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                    contentItem: Text { font.family: "Manrope"; text: parent.text; color: root.fg; font.pixelSize: 20; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                 }
             }
 
@@ -1203,6 +1219,7 @@ PanelWindow {
                             Behavior on color { ColorAnimation { duration: 150 } }
                         }
                         contentItem: Text {
+                            font.family: "Manrope"
                             text: tabButton.text
                             color: root.activeTab === tabButton.index ? root.accentForeground : root.fg
                             font.pixelSize: 12
@@ -1231,7 +1248,7 @@ PanelWindow {
                         spacing: 12
                         RowLayout {
                             Layout.fillWidth: true
-                            Text { text: Qt.formatDate(root.monthCursor, "MMMM yyyy").toUpperCase(); color: root.fg; font.pixelSize: 15; font.bold: true }
+                            Text { font.family: "Space Grotesk"; text: Qt.formatDate(root.monthCursor, "MMMM yyyy").toUpperCase(); color: root.fg; font.pixelSize: 15; font.bold: true }
                             Item { Layout.fillWidth: true }
                             Button { text: "‹"; onClicked: root.shiftMonth(-1); palette.buttonText: root.fg; background: Rectangle { color: root.surfaceHigh; radius: 7 } }
                             Button { text: "›"; onClicked: root.shiftMonth(1); palette.buttonText: root.fg; background: Rectangle { color: root.surfaceHigh; radius: 7 } }
@@ -1244,6 +1261,7 @@ PanelWindow {
                             Repeater {
                                 model: ["MO","TU","WE","TH","FR","SA","SU"]
                                 delegate: Text {
+                                    font.family: "Manrope"
                                     required property string modelData
                                     Layout.fillWidth: true
                                     text: modelData
@@ -1265,6 +1283,7 @@ PanelWindow {
                                     radius: 8
                                     color: isToday ? root.accent : "transparent"
                                     Text {
+                                        font.family: "Manrope"
                                         anchors.centerIn: parent
                                         text: calendarDay.modelData > 0 ? calendarDay.modelData : ""
                                         color: calendarDay.isToday ? root.accentForeground : root.fg
@@ -1275,7 +1294,7 @@ PanelWindow {
                             }
                         }
                         Item { Layout.fillHeight: true }
-                        Text { text: "LOCAL CALENDAR"; color: root.muted; font.pixelSize: 9; font.letterSpacing: 1.2 }
+                        Text { font.family: "Space Grotesk"; text: "LOCAL CALENDAR"; color: root.muted; font.pixelSize: 9; font.letterSpacing: 1.2 }
                     }
                 }
 
@@ -1287,6 +1306,7 @@ PanelWindow {
                         spacing: 10
                         Item { Layout.fillHeight: true }
                         Text {
+                            font.family: "JetBrains Mono"
                             Layout.fillWidth: true
                             text: root.clockText
                             color: root.fg
@@ -1295,6 +1315,7 @@ PanelWindow {
                             horizontalAlignment: Text.AlignHCenter
                         }
                         Text {
+                            font.family: "Manrope"
                             Layout.fillWidth: true
                             text: root.dateText
                             color: root.muted
@@ -1345,7 +1366,7 @@ PanelWindow {
                                 }
                             }
                         }
-                        Text { Layout.fillWidth: true; text: root.mediaInfo; color: root.muted; font.pixelSize: 11; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight }
+                        Text { font.family: "Manrope"; Layout.fillWidth: true; text: root.mediaInfo; color: root.muted; font.pixelSize: 11; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight }
                         Item { Layout.fillHeight: true }
                     }
                 }
@@ -1361,7 +1382,7 @@ PanelWindow {
                         spacing: 12
                         RowLayout {
                             Layout.fillWidth: true
-                            Text { text: root.weatherRegion.toUpperCase(); color: root.muted; font.pixelSize: 10; font.bold: true; elide: Text.ElideRight; Layout.fillWidth: true }
+                            Text { font.family: "Manrope"; text: root.weatherRegion.toUpperCase(); color: root.muted; font.pixelSize: 10; font.bold: true; elide: Text.ElideRight; Layout.fillWidth: true }
                             TqqButton {
                                 text: "···"
                                 Layout.preferredWidth: 32
@@ -1370,11 +1391,11 @@ PanelWindow {
                             }
                         }
                         Item { Layout.fillHeight: true }
-                        Text { text: root.weatherTemperature; color: root.fg; font.pixelSize: 76; font.weight: Font.Light }
-                        Text { text: root.weatherDescription; color: root.fg; font.pixelSize: 17 }
-                        Text { text: "Feels like " + root.feelsLike; color: root.muted; font.pixelSize: 11 }
+                        Text { font.family: "JetBrains Mono"; text: root.weatherTemperature; color: root.fg; font.pixelSize: 76; font.weight: Font.Light }
+                        Text { font.family: "Manrope"; text: root.weatherDescription; color: root.fg; font.pixelSize: 17 }
+                        Text { font.family: "Manrope"; text: "Feels like " + root.feelsLike; color: root.muted; font.pixelSize: 11 }
                         Item { Layout.fillHeight: true }
-                        Text { text: "HOURLY FORECAST"; color: root.muted; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1 }
+                        Text { font.family: "Space Grotesk"; text: "HOURLY FORECAST"; color: root.muted; font.pixelSize: 9; font.bold: true; font.letterSpacing: 1 }
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 6
@@ -1388,9 +1409,9 @@ PanelWindow {
                                     color: root.surfaceHigh
                                     ColumnLayout {
                                         anchors.centerIn: parent
-                                        Text { text: String(modelData.time).padStart(4, "0").slice(0,2) + ":00"; color: root.muted; font.pixelSize: 9; Layout.alignment: Qt.AlignHCenter }
+                                        Text { font.family: "JetBrains Mono"; text: String(modelData.time).padStart(4, "0").slice(0,2) + ":00"; color: root.muted; font.pixelSize: 9; Layout.alignment: Qt.AlignHCenter }
                                         Text { text: "☁"; color: root.fg; font.pixelSize: 18; Layout.alignment: Qt.AlignHCenter }
-                                        Text { text: modelData.temp + "°"; color: root.fg; font.pixelSize: 12; Layout.alignment: Qt.AlignHCenter }
+                                        Text { font.family: "JetBrains Mono"; text: modelData.temp + "°"; color: root.fg; font.pixelSize: 12; Layout.alignment: Qt.AlignHCenter }
                                     }
                                 }
                             }
@@ -1412,8 +1433,8 @@ PanelWindow {
                                     color: root.surfaceHigh
                                     ColumnLayout {
                                         anchors.centerIn: parent
-                                        Text { text: modelData.label; color: root.muted; font.pixelSize: 8; Layout.alignment: Qt.AlignHCenter }
-                                        Text { text: modelData.value; color: root.fg; font.pixelSize: 12; font.bold: true; Layout.alignment: Qt.AlignHCenter }
+                                        Text { font.family: "Manrope"; text: modelData.label; color: root.muted; font.pixelSize: 8; Layout.alignment: Qt.AlignHCenter }
+                                        Text { font.family: "JetBrains Mono"; text: modelData.value; color: root.fg; font.pixelSize: 12; font.bold: true; Layout.alignment: Qt.AlignHCenter }
                                     }
                                 }
                             }
@@ -1443,6 +1464,7 @@ PanelWindow {
                         RowLayout {
                             Layout.fillWidth: true
                             Text {
+                                font.family: "Space Grotesk"
                                 text: "WI-FI"
                                 color: root.accent
                                 font.bold: true
@@ -1457,6 +1479,7 @@ PanelWindow {
                             }
                         }
                         Text {
+                            font.family: "Manrope"
                             Layout.fillWidth: true
                             text: root.wifiStatus
                             textFormat: Text.PlainText
@@ -1488,6 +1511,7 @@ PanelWindow {
                                         Layout.fillWidth: true
                                         spacing: 2
                                         Text {
+                                            font.family: "Manrope"
                                             Layout.fillWidth: true
                                             text: networkButton.modelData.ssid
                                             textFormat: Text.PlainText
@@ -1497,6 +1521,7 @@ PanelWindow {
                                             elide: Text.ElideRight
                                         }
                                         Text {
+                                            font.family: "Manrope"
                                             Layout.fillWidth: true
                                             text: networkButton.modelData.connected ? "Connected" :
                                                 networkButton.modelData.secured ? networkButton.modelData.security : "Open network"
@@ -1507,6 +1532,7 @@ PanelWindow {
                                         }
                                     }
                                     Text {
+                                        font.family: "Manrope"
                                         text: networkButton.modelData.signal + "%"
                                         color: root.accent
                                         font.pixelSize: 11
@@ -1547,7 +1573,7 @@ PanelWindow {
                             id: systemControls
                             width: Math.max(0, systemControlsScroll.width - 8)
                             spacing: 8
-                            Text { text: "QUICK CONTROLS"; color: root.accent; font.bold: true; font.pixelSize: 13 }
+                            Text { font.family: "Space Grotesk"; text: "QUICK CONTROLS"; color: root.accent; font.bold: true; font.pixelSize: 13 }
                             GridLayout {
                                 Layout.fillWidth: true
                                 columns: 2
@@ -1597,6 +1623,7 @@ PanelWindow {
                                 }
                             }
                             Text {
+                                font.family: "Manrope"
                                 Layout.fillWidth: true
                                 text: "Airplane disables managed Wi-Fi, Bluetooth and mobile broadband; wired connections stay on."
                                 color: root.muted
@@ -1604,8 +1631,9 @@ PanelWindow {
                                 wrapMode: Text.WordWrap
                             }
                             Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Qt.alpha(root.accent, 0.2) }
-                            Text { text: "POWER & BATTERY"; color: root.accent; font.bold: true; font.pixelSize: 12 }
+                            Text { font.family: "Space Grotesk"; text: "POWER & BATTERY"; color: root.accent; font.bold: true; font.pixelSize: 12 }
                             Text {
+                                font.family: "Manrope"
                                 Layout.fillWidth: true
                                 text: root.systemState.battery.length ? root.systemState.battery.map(b => b.percent + "% · " + b.status).join("  /  ") : "No battery detected · AC power"
                                 color: root.fg
@@ -1631,6 +1659,7 @@ PanelWindow {
                                 }
                             }
                             Text {
+                                font.family: "Manrope"
                                 Layout.fillWidth: true
                                 visible: root.systemState.profiles.length === 0
                                 text: root.systemState.profileInstalled ? "Power profile service unavailable." : "Install power-profiles-daemon to enable power profiles."
@@ -1639,6 +1668,7 @@ PanelWindow {
                                 wrapMode: Text.WordWrap
                             }
                             Text {
+                                font.family: "Manrope"
                                 Layout.fillWidth: true
                                 visible: root.controlStatus.length > 0
                                 text: root.controlStatus
@@ -1649,8 +1679,9 @@ PanelWindow {
                             }
 
                             Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Qt.alpha(root.accent, 0.2) }
-                            Text { text: "RICE UPDATER"; color: root.accent; font.bold: true; font.pixelSize: 12 }
+                            Text { font.family: "Space Grotesk"; text: "RICE UPDATER"; color: root.accent; font.bold: true; font.pixelSize: 12 }
                             Text {
+                                font.family: "Manrope"
                                 Layout.fillWidth: true
                                 text: root.riceUpdateMessage
                                 textFormat: Text.PlainText
@@ -1673,6 +1704,7 @@ PanelWindow {
                                 onClicked: riceUpdateConfirm.open()
                             }
                             Text {
+                                font.family: "Manrope"
                                 Layout.fillWidth: true
                                 text: "Backs up existing configs. No system package changes."
                                 color: root.muted
@@ -1696,8 +1728,8 @@ PanelWindow {
                     RowLayout {
                         anchors.fill: parent
                         anchors.margins: 14
-                        Text { text: "SYSTEM"; color: root.accent; font.pixelSize: 9; font.bold: true }
-                        Text { text: root.systemInfo.replace(/\n/g, "    ·    "); color: root.fg; font.pixelSize: 10; elide: Text.ElideRight; Layout.fillWidth: true }
+                        Text { font.family: "Space Grotesk"; text: "SYSTEM"; color: root.accent; font.pixelSize: 9; font.bold: true }
+                        Text { font.family: "Manrope"; text: root.systemInfo.replace(/\n/g, "    ·    "); color: root.fg; font.pixelSize: 10; elide: Text.ElideRight; Layout.fillWidth: true }
                     }
                 }
                 Rectangle {
@@ -1714,9 +1746,9 @@ PanelWindow {
                         RowLayout {
                             Layout.fillWidth: true
                             Text { text: "◖"; color: root.accent; font.pixelSize: 15 }
-                            Text { text: "VOLUME"; color: root.fg; font.pixelSize: 9; font.bold: true; font.letterSpacing: 0.8 }
+                            Text { font.family: "Space Grotesk"; text: "VOLUME"; color: root.fg; font.pixelSize: 9; font.bold: true; font.letterSpacing: 0.8 }
                             Item { Layout.fillWidth: true }
-                            Text { text: root.volumeText; color: root.muted; font.pixelSize: 10 }
+                            Text { font.family: "JetBrains Mono"; text: root.volumeText; color: root.muted; font.pixelSize: 10 }
                         }
                         Slider {
                             id: volumeSlider
@@ -1774,9 +1806,9 @@ PanelWindow {
                         RowLayout {
                             Layout.fillWidth: true
                             Text { text: "☼"; color: root.accent; font.pixelSize: 17 }
-                            Text { text: "BRIGHTNESS"; color: root.fg; font.pixelSize: 9; font.bold: true; font.letterSpacing: 0.8 }
+                            Text { font.family: "Space Grotesk"; text: "BRIGHTNESS"; color: root.fg; font.pixelSize: 9; font.bold: true; font.letterSpacing: 0.8 }
                             Item { Layout.fillWidth: true }
-                            Text { text: root.brightnessAvailable ? root.brightnessLevel + "%" : "N/A"; color: root.muted; font.pixelSize: 10 }
+                            Text { font.family: "JetBrains Mono"; text: root.brightnessAvailable ? root.brightnessLevel + "%" : "N/A"; color: root.muted; font.pixelSize: 10 }
                         }
                         Slider {
                             id: brightnessSlider
@@ -1830,6 +1862,7 @@ PanelWindow {
                 RowLayout {
                     Layout.fillWidth: true
                     Text {
+                        font.family: "Manrope"
                         text: "WALLPAPER LIBRARY  ·  " + root.wallpaperItems.length
                         color: root.accent
                         font.bold: true
@@ -1886,6 +1919,7 @@ PanelWindow {
                                 cache: false
                             }
                             Text {
+                                font.family: "Manrope"
                                 Layout.fillWidth: true
                                 text: (wallpaperCard.modelData.active ? "✓ " : "") + wallpaperCard.modelData.name
                                 color: root.fg
@@ -1893,6 +1927,7 @@ PanelWindow {
                                 font.pixelSize: 11
                             }
                             Text {
+                                font.family: "Manrope"
                                 Layout.fillWidth: true
                                 text: wallpaperCard.modelData.collection
                                 color: root.muted
@@ -1923,6 +1958,7 @@ PanelWindow {
                     }
                 }
                 Text {
+                    font.family: "Manrope"
                     Layout.fillWidth: true
                     text: root.wallpaperStatus.length ? root.wallpaperStatus : "Click a preview to inspect its Matugen palette. Your images appear in Win+B."
                     color: root.muted
@@ -1936,8 +1972,8 @@ PanelWindow {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 spacing: 8
-                Text { text: "BAR MODULES"; color: root.accent; font.bold: true; font.pixelSize: 13 }
-                Text { text: root.barStatus; color: root.muted; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                Text { font.family: "Space Grotesk"; text: "BAR MODULES"; color: root.accent; font.bold: true; font.pixelSize: 13 }
+                Text { font.family: "Manrope"; text: root.barStatus; color: root.muted; Layout.fillWidth: true; wrapMode: Text.WordWrap }
                 ListView {
                     id: barList
                     Layout.fillWidth: true
@@ -1969,14 +2005,14 @@ PanelWindow {
             RowLayout {
                 visible: root.activeTab === 0
                 Layout.fillWidth: true
-                Text { text: "CONTROL CENTER"; color: root.muted; font.pixelSize: 9; font.letterSpacing: 1 }
+                Text { font.family: "Space Grotesk"; text: "CONTROL CENTER"; color: root.muted; font.pixelSize: 9; font.letterSpacing: 1 }
                 TqqButton {
                     text: riceRefresh.running ? "Refreshing…" : "↻  Refresh rice"
                     enabled: !riceRefresh.running
                     Layout.preferredWidth: 112
                     onClicked: refreshDialog.open()
                 }
-                Text { text: root.refreshStatus; color: root.muted; font.pixelSize: 9; elide: Text.ElideRight; Layout.maximumWidth: 110 }
+                Text { font.family: "Manrope"; text: root.refreshStatus; color: root.muted; font.pixelSize: 9; elide: Text.ElideRight; Layout.maximumWidth: 110 }
                 Item { Layout.fillWidth: true }
 
                 // Right-side avatar picker card. No extra dialog or QML module.
@@ -2019,12 +2055,14 @@ PanelWindow {
                             Layout.fillWidth: true
                             spacing: 1
                             Text {
+                                font.family: "Space Grotesk"
                                 text: "LOCK AVATAR"
                                 color: root.fg
                                 font.pixelSize: 10
                                 font.bold: true
                             }
                             Text {
+                                font.family: "Space Grotesk"
                                 text: "CHOOSE IMAGE"
                                 color: root.accent
                                 font.pixelSize: 9
@@ -2038,7 +2076,7 @@ PanelWindow {
                     }
                 }
 
-                Text { text: "ESC TO CLOSE"; color: root.muted; font.pixelSize: 9 }
+                Text { font.family: "Space Grotesk"; text: "ESC TO CLOSE"; color: root.muted; font.pixelSize: 9 }
             }
         }
     }
