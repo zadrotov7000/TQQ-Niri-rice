@@ -62,7 +62,7 @@ PanelWindow {
 
     readonly property string systemUpdater: Quickshell.env("HOME") + "/.local/bin/tqq-system-updater"
     property string packageUpdateState: "idle"
-    property string packageUpdateMessage: "Check for Debian package updates."
+    property string packageUpdateMessage: "Check for system updates."
 
     function readPackageUpdate() {
         if (!packageUpdateProcess.running) packageUpdateProcess.running = true;
@@ -85,7 +85,7 @@ PanelWindow {
     }
 
     function startRiceUpdate() {
-        if (riceUpdateBusy || riceUpdateProcess.running || riceUpdateState !== "available") return;
+        if (riceUpdateBusy || riceUpdateProcess.running || riceUpdateState !== "available" || packageUpdateState === "busy") return;
         riceUpdateState = "updating";
         riceUpdateMessage = "Updating rice…";
         Quickshell.execDetached([riceUpdater, "update"]);
@@ -1724,71 +1724,106 @@ PanelWindow {
                             }
 
                             Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Qt.alpha(root.accent, 0.2) }
-                            Text { font.family: "Space Grotesk"; text: "RICE UPDATER"; color: root.accent; font.bold: true; font.pixelSize: 12 }
-                            Text {
-                                font.family: "Manrope"
+                            GridLayout {
                                 Layout.fillWidth: true
-                                text: (root.riceUpdateState === "error" ? "Error: " : "") + root.riceUpdateMessage
-                                textFormat: Text.PlainText
-                                color: root.riceUpdateState === "available" || root.riceUpdateState === "updated" || root.riceUpdateState === "error" ? root.accent : root.muted
-                                font.pixelSize: 11
-                                wrapMode: Text.Wrap
-                            }
-                            TqqButton {
-                                Layout.fillWidth: true
-                                implicitHeight: 32
-                                text: root.riceUpdateState === "checking" ? "Checking…" : "Check for updates"
-                                enabled: !root.riceUpdateBusy && !riceUpdateProcess.running
-                                onClicked: root.readRiceUpdate("check")
-                            }
-                            TqqButton {
-                                Layout.fillWidth: true
-                                implicitHeight: 32
-                                text: root.riceUpdateState === "updating" ? "Updating…" : "Update rice"
-                                enabled: root.riceUpdateState === "available" && !riceUpdateProcess.running
-                                onClicked: riceUpdateConfirm.open()
-                            }
-                            Text {
-                                font.family: "Manrope"
-                                Layout.fillWidth: true
-                                text: "Backs up existing configs. No system package changes."
-                                color: root.muted
-                                font.pixelSize: 10
-                                wrapMode: Text.WordWrap
-                            }
+                                columns: 2
+                                columnSpacing: 10
+                                rowSpacing: 6
 
-                            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Qt.alpha(root.accent, 0.2) }
-                            Text { font.family: "Space Grotesk"; text: "SYSTEM UPDATER"; color: root.accent; font.bold: true; font.pixelSize: 12 }
-                            Text {
-                                font.family: "Manrope"
-                                Layout.fillWidth: true
-                                text: root.packageUpdateMessage
-                                textFormat: Text.PlainText
-                                color: root.packageUpdateState === "available" || root.packageUpdateState === "error" ? root.accent : root.muted
-                                font.pixelSize: 11
-                                wrapMode: Text.Wrap
-                            }
-                            TqqButton {
-                                Layout.fillWidth: true
-                                implicitHeight: 32
-                                text: "Check package updates"
-                                enabled: root.packageUpdateState !== "busy" && root.packageUpdateState !== "unsupported" && !root.riceUpdateBusy
-                                onClicked: root.launchPackageUpdate("check")
-                            }
-                            TqqButton {
-                                Layout.fillWidth: true
-                                implicitHeight: 32
-                                text: "Update system"
-                                enabled: root.packageUpdateState !== "busy" && root.packageUpdateState !== "unsupported" && !root.riceUpdateBusy
-                                onClicked: root.launchPackageUpdate("upgrade")
-                            }
-                            Text {
-                                font.family: "Manrope"
-                                Layout.fillWidth: true
-                                text: "Debian APT · Terminal confirmation · No package removals or automatic restart."
-                                color: root.muted
-                                font.pixelSize: 10
-                                wrapMode: Text.WordWrap
+                                Text {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    font.family: "Space Grotesk"
+                                    text: "RICE UPDATER"
+                                    color: root.accent
+                                    font.bold: true
+                                    font.pixelSize: 12
+                                    wrapMode: Text.Wrap
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    font.family: "Space Grotesk"
+                                    text: "SYSTEM UPDATER"
+                                    color: root.accent
+                                    font.bold: true
+                                    font.pixelSize: 12
+                                    wrapMode: Text.Wrap
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.alignment: Qt.AlignTop
+                                    font.family: "Manrope"
+                                    text: (root.riceUpdateState === "error" ? "Error: " : "") + root.riceUpdateMessage
+                                    textFormat: Text.PlainText
+                                    color: ["available", "updated", "error"].indexOf(root.riceUpdateState) >= 0 ? root.accent : root.muted
+                                    font.pixelSize: 11
+                                    wrapMode: Text.Wrap
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.alignment: Qt.AlignTop
+                                    font.family: "Manrope"
+                                    text: root.packageUpdateMessage
+                                    textFormat: Text.PlainText
+                                    color: ["available", "error"].indexOf(root.packageUpdateState) >= 0 ? root.accent : root.muted
+                                    font.pixelSize: 11
+                                    wrapMode: Text.Wrap
+                                }
+                                TqqButton {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    implicitHeight: 32
+                                    text: root.riceUpdateState === "checking" ? "Checking…" : "Check updates"
+                                    enabled: !root.riceUpdateBusy && !riceUpdateProcess.running && root.packageUpdateState !== "busy"
+                                    onClicked: root.readRiceUpdate("check")
+                                }
+                                TqqButton {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    implicitHeight: 32
+                                    text: "Check updates"
+                                    enabled: root.packageUpdateState !== "busy" && root.packageUpdateState !== "unsupported" && !root.riceUpdateBusy
+                                    onClicked: root.launchPackageUpdate("check")
+                                }
+                                TqqButton {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    implicitHeight: 32
+                                    text: root.riceUpdateState === "updating" ? "Updating…" : "Update rice"
+                                    enabled: root.riceUpdateState === "available" && !riceUpdateProcess.running && root.packageUpdateState !== "busy"
+                                    onClicked: riceUpdateConfirm.open()
+                                }
+                                TqqButton {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    implicitHeight: 32
+                                    text: "Update system"
+                                    enabled: root.packageUpdateState !== "busy" && root.packageUpdateState !== "unsupported" && !root.riceUpdateBusy
+                                    onClicked: root.launchPackageUpdate("upgrade")
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.alignment: Qt.AlignTop
+                                    font.family: "Manrope"
+                                    text: "Config backups · GitHub"
+                                    color: root.muted
+                                    font.pixelSize: 10
+                                    wrapMode: Text.Wrap
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.alignment: Qt.AlignTop
+                                    font.family: "Manrope"
+                                    text: "Native packages · Terminal confirmation"
+                                    color: root.muted
+                                    font.pixelSize: 10
+                                    wrapMode: Text.Wrap
+                                }
                             }
                         }
                     }

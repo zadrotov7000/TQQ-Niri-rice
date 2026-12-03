@@ -1,13 +1,44 @@
 #!/usr/bin/env bash
-# Interactive Debian package updates, separate from the rice installer.
+# Interactive native package updates, separate from the rice installer.
 set -euo pipefail
 export PATH="$HOME/.local/bin:$PATH"
 state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/tqq-niri-rice"
 status_file="$state_dir/system-update-status"
 mkdir -p "$state_dir"
 action="${1:-status}"
+backend=""
+# Prefer the native manager based on the distribution, not incidental tools.
+ID=""
+ID_LIKE=""
+if [[ -r /etc/os-release ]]; then
+    . /etc/os-release
+fi
+case " $ID $ID_LIKE " in
+    *" debian "*|*" ubuntu "*) backend=apt ;;
+    *" arch "*|*" archlinux "*|*" cachyos "*|*" manjaro "*) backend=pacman ;;
+    *" opensuse "*|*" opensuse-tumbleweed "*|*" opensuse-leap "*|*" suse "*) backend=zypper ;;
+    *" fedora "*|*" rhel "*|*" centos "*) backend=dnf ;;
+esac
+if [[ -z "$backend" ]]; then
+    if command -v apt-get >/dev/null; then backend=apt
+    elif command -v pacman >/dev/null; then backend=pacman
+    elif command -v zypper >/dev/null; then backend=zypper
+    elif command -v dnf5 >/dev/null || command -v dnf >/dev/null; then backend=dnf
+    fi
+fi
+# Do not apply conventional package transactions to image-based Fedora systems.
+if [[ -e /run/ostree-booted ]]; then backend=""; fi
+dnf_cmd=dnf
+if command -v dnf5 >/dev/null; then dnf_cmd=dnf5; fi
 supported() {
-    command -v apt-get >/dev/null && command -v sudo >/dev/null && command -v flock >/dev/null
+    command -v sudo >/dev/null && command -v flock >/dev/null || return 1
+    case "$backend" in
+        apt) command -v apt-get >/dev/null ;;
+        pacman) command -v pacman >/dev/null ;;
+        dnf) command -v "$dnf_cmd" >/dev/null ;;
+        zypper) command -v zypper >/dev/null ;;
+        *) return 1 ;;
+    esac
 }
 publish() {
     local temporary
@@ -16,7 +47,7 @@ publish() {
     mv -f -- "$temporary" "$status_file"
 }
 if ! supported; then
-    printf 'unsupported\nAPT, sudo and flock are required.\n'
+    printf 'unsupported\nNo supported native package manager (APT, Pacman, DNF or Zypper) with sudo and flock.\n'
     exit 0
 fi
 exec 9>"$state_dir/system-update.lock"
@@ -29,7 +60,7 @@ if [[ "$action" == status ]]; then
             fi
             cat "$status_file"
         else
-            printf 'idle\nCheck for Debian package updates.\n'
+            printf 'idle\nCheck system updates (%s).\n' "$backend"
         fi
     else
         printf 'busy\nSystem update terminal is active.\n'
@@ -61,31 +92,80 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-echo "TQQ System Updater"
-echo "Refreshing Debian package lists (sudo may request your password)..."
-sudo apt-get -o APT::Update::Error-Mode=any update
-plan="$(LC_ALL=C apt-get -s --with-new-pkgs --no-remove upgrade)"
-printf '%s\n' "$plan"
-count="$(awk '/^Inst / {n++} END {print n+0}' <<< "$plan")"
+echo "TQQ System Updater · $backend"
+echo "Keep the laptop powered on until the package manager finishes."
+check_packages() {
+    local rc=0 plan count
+    case "$backend" in
+        apt)
+            sudo apt-get -o APT::Update::Error-Mode=any update || return
+            plan="$(LC_ALL=C apt-get -s --with-new-pkgs --no-remove upgrade)" || return
+            printf '%s\n' "$plan"
+            count="$(awk '/^Inst / {n++} END {print n+0}' <<< "$plan")"
+            if (( count > 0 )); then publish available "$count package(s) ready for APT upgrade."
+            else publish current "No packages ready for APT upgrade."; fi
+            ;;
+        pacman)
+            if ! command -v checkupdates >/dev/null; then
+                publish error "Install pacman-contrib for update checks, or use Update system."
+                return 0
+            fi
+            plan="$(LC_ALL=C checkupdates)" || rc=$?
+            case "$rc" in
+                0) printf '%s\n' "$plan"; count="$(awk 'NF {n++} END {print n+0}' <<< "$plan")"; publish available "$count Pacman update(s) available." ;;
+                2) publish current "No Pacman updates available." ;;
+                *) return "$rc" ;;
+            esac
+            ;;
+        dnf)
+            local check_cmd=check-update
+            if [[ "$dnf_cmd" == dnf5 ]]; then check_cmd=check-upgrade; fi
+            sudo "$dnf_cmd" --refresh "$check_cmd" || rc=$?
+            case "$rc" in
+                0) publish current "No DNF updates available." ;;
+                100) publish available "DNF updates available. Review the terminal list." ;;
+                *) return "$rc" ;;
+            esac
+            ;;
+        zypper)
+            sudo zypper refresh || return
+            plan="$(LC_ALL=C zypper --no-refresh list-updates)" || return
+            printf '%s\n' "$plan"
+            count="$(awk -F '|' 'NF >= 5 && $1 ~ /^[[:space:]]*v[[:space:]]*$/ {n++} END {print n+0}' <<< "$plan")"
+            if (( count > 0 )); then publish available "$count Zypper update(s) available."
+            else publish current "No listed Zypper package updates."; fi
+            ;;
+    esac
+}
 if [[ "$action" == check ]]; then
-    if (( count > 0 )); then
-        publish available "$count package(s) ready for a safe APT upgrade."
-    else
-        publish current "No packages ready for a safe APT upgrade."
-    fi
+    check_packages
 else
-    echo
-    echo "Review the package list. APT will ask before installing changes."
-    echo "Keep the laptop powered on until APT finishes."
-    sudo apt-get --with-new-pkgs --no-remove upgrade
-    plan="$(LC_ALL=C apt-get -s --with-new-pkgs --no-remove upgrade)"
-    count="$(awk '/^Inst / {n++} END {print n+0}' <<< "$plan")"
-    if (( count > 0 )); then
-        publish available "$count package(s) still ready to upgrade."
-    elif [[ -e /run/reboot-required ]]; then
-        publish current "Packages updated. Restart recommended."
+    echo "Review the proposed transaction before confirming."
+    read -r -p "Start native package update? [y/N] " answer
+    case "$answer" in y|Y|yes|YES) ;; *) publish idle "Update cancelled."; finished=1; exit 0 ;; esac
+    case "$backend" in
+        apt)
+            sudo apt-get -o APT::Update::Error-Mode=any update
+            sudo apt-get --with-new-pkgs --no-remove upgrade
+            ;;
+        pacman)
+            echo "Review your distribution's upgrade notices first. Never perform a partial upgrade."
+            sudo pacman -Syu
+            ;;
+        dnf)
+            sudo "$dnf_cmd" --refresh upgrade
+            ;;
+        zypper)
+            case "$ID" in
+                opensuse-tumbleweed|opensuse-slowroll) sudo zypper dup ;;
+                *) sudo zypper update ;;
+            esac
+            ;;
+    esac
+    if [[ -e /run/reboot-required ]]; then
+        publish current "Update command finished. Restart recommended."
     else
-        publish current "No packages ready for a safe APT upgrade."
+        publish idle "Update command finished. Check again to verify."
     fi
 fi
 finished=1
