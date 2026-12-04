@@ -1,6 +1,6 @@
-# TQQ Niri Rice
+# Deyra Shell — TQQ Edition
 
-A lightweight, customizable Wayland desktop for Niri, inspired by *The Quintessential Quintuplets*. Built around Quickshell and Rust, with animated panels, wallpaper-driven colors and a compact interface designed with low-end laptops in mind.
+The themed Deyra Shell edition (formerly TQQ Niri Rice), a lightweight, customizable Wayland desktop for Niri inspired by *The Quintessential Quintuplets*. The original `tqq-*` commands, artwork and configuration paths remain unchanged. For the independent public beta with Hyprland integration, see [Deyra Shell](https://github.com/zadrotov7000/Deyra-shell). Built around Quickshell and Rust, with animated panels, wallpaper-driven colors and a compact interface designed with low-end laptops in mind.
 
 **Niri · Quickshell / QML · Rust · GTK4 · Matugen · Dunst**
 

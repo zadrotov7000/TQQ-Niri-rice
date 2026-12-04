@@ -10,8 +10,8 @@ STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
 BACKUP="$STATE_HOME/tqq-niri-rice/backups/$(date +%Y%m%d-%H%M%S)"
 INSTALL_DEPS=0
 SKIP_DEPS=0
-BRAND="Deyra Shell / TQQ Edition"
-EDITION="TQQ EDITION"
+BRAND="Deyra Shell — TQQ Edition"
+EDITION="TQQ EDITION · NIRI"
 source "$ROOT/scripts/installer-ui"
 if ((EUID == 0)); then
     echo "Run the installer as your normal desktop user, without sudo." >&2
