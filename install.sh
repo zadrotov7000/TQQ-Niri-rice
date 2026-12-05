@@ -51,6 +51,7 @@ for script in \
     "$ROOT/scripts/tqq-bar-stats" \
     "$ROOT/scripts/select-wallpaper" \
     "$ROOT/scripts/tqq-refresh-rice" \
+    "$ROOT/scripts/tqq-performance-mode" \
     "$ROOT/scripts/tqq-dashboard" \
     "$ROOT/scripts/tqq-launcher" \
     "$ROOT/scripts/tqq-wifi" \
@@ -266,7 +267,7 @@ bash "$ROOT/scripts/build-system-status" "$LOCAL_BIN/tqq-system-status"
 
 # Install only the launchers and helpers used by the current Quickshell setup.
 for script_name in \
-    select-wallpaper tqq-refresh-rice tqq-dashboard tqq-launcher tqq-wifi tqq-switcher \
+    select-wallpaper tqq-refresh-rice tqq-performance-mode tqq-dashboard tqq-launcher tqq-wifi tqq-switcher \
     tqq-region tqq-lock-screen tqq-avatar tqq-wallpapers tqq-system tqq-rice-updater tqq-system-updater tqq-layout tqq-bar-settings tqq-bar-stats configure-fastfetch-autostart \
     check-dependencies install-dependencies install-icon-fonts restore-niri-default; do
     source_file="$ROOT/scripts/$script_name"
